@@ -3307,9 +3307,9 @@ function textoEmpaquetadoCantidad(v, cantidad) {
   const p = calcularPaquetes(v, cantidad);
   if (!p) return '';
   const isHex = ['19', '37', '61'].includes(String(v));
-  const tipo = isHex ? 'empaquetado hexagonal' : 'empaquetado';
+  const tipo = isHex ? 'Empaquetado hexagonal' : 'Empaquetado';
   const pStr = p.rem === 0 ? p.full + ' paquetes' : p.full + ' paquetes + ' + p.rem + ' tubos sueltos';
-  return '(' + tipo + ' ' + p.n + ' unidades, ' + pStr + ')';
+  return tipo + ' de ' + p.n + ' unidades (' + pStr + ')';
 }
 
 function etiquetaPaqueteConPaquetes(v, cantidad){
