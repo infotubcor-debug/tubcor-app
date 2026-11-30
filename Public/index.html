@@ -3274,9 +3274,9 @@ function contactoConTelefono(p){
 
 function etiquetaPaquete(v){
   const map = {
-    '19': '19 un.',
+    '19': '19 un. (Hexagonal)',
     '37': '37 un. (Hexagonal)',
-    '61': '61 un.',
+    '61': '61 un. (Hexagonal)',
     '1': 'Sin empaquetar',
     'palet_vert': 'Paletizado tubo vertical',
     'palet_horiz': 'Paletizado tubo horizontal',
@@ -3284,6 +3284,33 @@ function etiquetaPaquete(v){
   };
   return map[String(v)] || (v + ' un.');
 }
+
+function calcularPaquetes(v, cantidad) {
+  const tp = String(v);
+  if (tp === '1') return null;
+  if (tp.indexOf('palet') === 0) return null;
+  const n = Number(tp);
+  if (isNaN(n) || n <= 1) return null;
+  const c = N(cantidad);
+  if (c <= 0) return null;
+  return { full: Math.floor(c / n), rem: c % n, n };
+}
+
+function stringPaquetes(v, cantidad) {
+  const p = calcularPaquetes(v, cantidad);
+  if (!p) return '-';
+  if (p.rem === 0) return p.full + ' paq.';
+  return p.full + ' paq. + ' + p.rem + ' un.';
+}
+
+function etiquetaPaqueteConPaquetes(v, cantidad){
+  const base = etiquetaPaquete(v);
+  const p = calcularPaquetes(v, cantidad);
+  if (!p) return base;
+  if (p.rem === 0) return base + ' (' + p.full + ' paq.)';
+  return base + ' (' + p.full + ' paq. + ' + p.rem + ' un.)';
+}
+
 
 function describirColorTubo(item){
   const cpRaw = String(item.colorPrinc || '').trim();
@@ -3556,14 +3583,10 @@ window.renderTotalesMesOF = function(){
   let tubosHtml = '<div class="text-[11px] font-extrabold text-slate-700 uppercase mt-3 mb-2 text-center">Tubos a fabricar</div>' +
     '<table style="margin-bottom:12px"><thead><tr><th>Medidas (Ø x Largo)</th><th>Cant. Tubos</th><th>Empaque</th><th>Cant. Paquetes</th></tr></thead><tbody>';
   tubosLista.forEach(t => {
-    let paquetes = '-';
-    let pStr = 'Sin empaq.';
     const tp = String(t.tipoPaquete);
-    if (tp === '19') { pStr = '19 un.'; paquetes = Math.ceil(t.cantidad / 19); }
-    else if (tp === '37') { pStr = '37 un.'; paquetes = Math.ceil(t.cantidad / 37); }
-    else if (tp === '61') { pStr = '61 un.'; paquetes = Math.ceil(t.cantidad / 61); }
-    else if (tp === 'palet_vert' || tp === 'palet_horiz' || tp === 'palet_vert_sep') { pStr = 'Pallet'; paquetes = '-'; }
-    
+    const pStr = etiquetaPaquete(tp);
+    const paquetes = stringPaquetes(tp, t.cantidad);
+
     tubosHtml += '<tr><td>Ø' + t.diametro + ' x ' + t.longitud + ' mm</td><td class="num"><b>' + t.cantidad.toLocaleString('es-AR') + '</b></td><td>' + pStr + '</td><td class="num"><b>' + (paquetes !== '-' ? paquetes.toLocaleString('es-AR') : '-') + '</b></td></tr>';
   });
   tubosHtml += '</tbody></table>';
@@ -3736,7 +3759,7 @@ function renderPaperOF(p){
       <thead><tr><th style="width:12%">Cantidad</th><th>Medidas y proceso</th><th>Formato de fajas</th></tr></thead>
       <tbody>
         ${items.map(x=>{
-          const pack = etiquetaPaquete(x.tipoPaquete);
+          const pack = etiquetaPaqueteConPaquetes(x.tipoPaquete, x.cantidad);
           const corte = N(x.longitud)<750 ? 'Requiere corte adicional en CNC' : 'Salida directa de máquina';
           return `<tr>
             <td><b>${N(x.cantidad).toLocaleString('es-AR')}</b></td>
@@ -3988,7 +4011,10 @@ async function pdfPresupuesto(p){
   y += 7;
 
   p.items.forEach((it, idx) => {
-    const rowH = 18;
+    const __colorTxt = describirColorTubo(it).trim();
+    const hasEmp = (it.tipoPaquete && String(it.tipoPaquete) !== '1' && !String(it.tipoPaquete).startsWith('palet'));
+    const rowH = 18 + (__colorTxt ? 4 : 0) + (hasEmp ? 4 : 0);
+    
     if (idx % 2 === 1){
       doc.setFillColor(250,251,252);
       doc.rect(M, y, W - 2*M, rowH, 'F');
@@ -4001,10 +4027,19 @@ async function pdfPresupuesto(p){
 
     doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
     doc.text('Tubo espiralado Ø'+it.diametro+' × '+it.longitud+' mm', x + 3, y + 6);
+    
+    let yText = y + 9.5;
     doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(GRIS_LABEL[0],GRIS_LABEL[1],GRIS_LABEL[2]);
-    const __colorTxt = describirColorTubo(it).trim();
-    if (__colorTxt) doc.text(__colorTxt, x + 3, y + 9.5);
-    doc.text('Espesor '+N(it.espesor).toFixed(2)+' mm', x + 3, y + 13);
+    if (__colorTxt) { doc.text(__colorTxt, x + 3, yText); yText += 4; }
+    
+    doc.text('Espesor '+N(it.espesor).toFixed(2)+' mm', x + 3, yText);
+    yText += 4;
+    
+    if (hasEmp) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(VERDE[0],VERDE[1],VERDE[2]);
+      doc.text('Empaque: ' + etiquetaPaqueteConPaquetes(it.tipoPaquete, it.cantidad), x + 3, yText);
+    }
+    
     x += colW[1];
 
     doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
@@ -4205,7 +4240,7 @@ async function pdfOF(p){
   y += 7;
 
   p.items.forEach((it, idx) => {
-    const pack = etiquetaPaquete(it.tipoPaquete);
+    const pack = etiquetaPaqueteConPaquetes(it.tipoPaquete, it.cantidad);
     const corte = N(it.longitud)<750 ? 'Requiere corte adicional en CNC' : 'Salida directa de máquina';
     const rs_ = (it.rellenos||[{cant:it.cantRelleno,ancho:it.anchoRell,gramaje:it.gramajeRell}]).filter(r=>r.cant>0);
     const rowH = Math.max(30, 18 + rs_.length * 4);
