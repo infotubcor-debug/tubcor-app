@@ -3771,8 +3771,8 @@ function renderPaperOF(p){
           const pack = etiquetaPaqueteConPaquetes(x.tipoPaquete, x.cantidad);
           const corte = N(x.longitud)<750 ? 'Requiere corte adicional en CNC' : 'Salida directa de máquina';
           return `<tr>
-            <td style="text-align:center;"><b>${N(x.cantidad).toLocaleString('es-AR')}</b>${textoEmpaquetadoCantidad(x.tipoPaquete, x.cantidad) ? '<br/><span style="font-size:8.5px;color:#64748b;">' + textoEmpaquetadoCantidad(x.tipoPaquete, x.cantidad) + '</span>' : ''}</td>
-            <td class="left"><b>Ø${x.diametro} × ${x.longitud} mm${describirColorTubo(x)}</b><br/><span style="font-size:9px;color:#64748b;"><b>Código: ${x.codigo || '—'}</b> | Peso: ${N(x.pesoUnitG).toFixed(0)} g<br/>Espesor: ${N(x.espesor).toFixed(2)} mm<br/>${corte}</span></td>
+            <td><b>${N(x.cantidad).toLocaleString('es-AR')}</b></td>
+            <td class="left"><b>Ø${x.diametro} × ${x.longitud} mm${describirColorTubo(x)}</b><br/><span style="font-size:9px;color:#64748b;"><b>Código: ${x.codigo || '—'}</b> | Peso: ${N(x.pesoUnitG).toFixed(0)} g<br/>Espesor: ${N(x.espesor).toFixed(2)} mm<br/>${textoEmpaquetadoCantidad(x.tipoPaquete, x.cantidad) ? '<span style="color:#16a34a;font-weight:bold;">' + textoEmpaquetadoCantidad(x.tipoPaquete, x.cantidad) + '</span><br/>' : ''}${corte}</span></td>
             <td class="left" style="font-size:9.5px;">
               <b>Principal:</b> ${x.anchoPrinc} mm / ${x.gramajePrinc} g/m² ${x.fabPrinc ? '('+x.fabPrinc+')' : ''}<br/>
               ${/* renderPaperOF multi */''}<b>Rellenos:</b> ${(x.rellenos||[{cant:x.cantRelleno,ancho:x.anchoRell,gramaje:x.gramajeRell}]).filter(r=>r.cant>0).map(r=>r.cant+' × '+r.ancho+' mm / '+r.gramaje+' g/m²'+(x.fabRell?' ('+x.fabRell+')':'')).join('<br/>')}<br/>
@@ -4263,12 +4263,6 @@ async function pdfOF(p){
     let x = M;
     doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
     doc.text(String(it.cantidad.toLocaleString('es-AR')), x + colW[0]/2, y + 6, {align:'center'});
-    const txtEmpOF = textoEmpaquetadoCantidad(it.tipoPaquete, it.cantidad);
-    if (txtEmpOF) {
-      doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(GRIS_LABEL[0],GRIS_LABEL[1],GRIS_LABEL[2]);
-      const linesOF = doc.splitTextToSize(txtEmpOF, colW[0] - 2);
-      doc.text(linesOF, x + colW[0]/2, y + 10, {align:'center'});
-    }
     x += colW[0];
 
     doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
@@ -4280,6 +4274,11 @@ async function pdfOF(p){
     doc.text('Espesor: '+N(it.espesor).toFixed(2)+' mm', x + 3, y + 16.5);
     doc.text('Empaquetado: '+pack, x + 3, y + 20);
     doc.text(corte, x + 3, y + 23.5);
+    const txtEmpOF = textoEmpaquetadoCantidad(it.tipoPaquete, it.cantidad);
+    if (txtEmpOF) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(VERDE[0],VERDE[1],VERDE[2]);
+      doc.text(txtEmpOF, x + 3, y + 20);
+    }
     x += colW[1];
 
     doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
