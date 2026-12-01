@@ -1,0 +1,55 @@
+=============================================================
+TUBCOR — CONTEXTO COMPLETO DEL PROYECTO
+Última actualización: 27/11/2026
+=============================================================
+
+## 1. INFORMACIÓN GENERAL
+Dueño: Leandro Oviedo
+Empresa: TUBCOR S.A.S. — CUIT 30-71853010-1
+Ubicación: Camino Santa Bárbara 1448, CP 5014, Córdoba, Argentina.
+Producto: Tubos de cartón espiralados (papel higiénico, embalaje, industrial).
+Repositorio: https://github.com/infotubcor-debug/tubcor-app
+App: https://tubcor-app.onrender.com
+Supabase ref: crkhdmpwvvozguyywrem
+
+## 2. ARQUITECTURA Y REGLAS DE CÓDIGO (CRÍTICO)
+- Frontend: HTML + Tailwind + JS vanilla en un solo archivo `Public/index.html`.
+- Backend: Node.js + Express (`server.js`).
+- Base de datos: Supabase (tabla `state`, id=1).
+- REGLAS DE SCRIPTING:
+  - NUNCA usar replace() con $ o multi-línea (falla por CRLF).
+  - Usar slice + indexOf (anclas) para reemplazos seguros.
+  - Para funciones completas, buscar su nombre y usar conteo de llaves `{}` para encontrar el final exacto.
+  - Para inyectar textos con saltos de línea, usar JSON.stringify().
+  - Siempre hacer backup del archivo local y validar con `node -e` la sintaxis.
+- Workflow Git: `git pull` (por el bot de backups) -> `git add` -> `git commit` -> `git push`.
+
+## 3. ESTADO ACTUAL DE LAS PESTAÑAS
+- **Ingeniería:** Cálculo de costos, matriz de precios, panel logístico (pallets), panel de factor de proceso (read-only) y selección de catálogo.
+- **Catálogo:** Árbol desplegable (Ø -> Largo -> Tubos). Arranca cerrado. Al guardar un tubo desde Ingeniería, guarda el precio (coefLista) automáticamente. Al cargar un tubo en Ingeniería, usa el `pesoRealG` guardado (forzado).
+- **Calibrador:** ELIMINADO/OCULTO de la vista. Ahora la calibración se calcula leyendo automáticamente los pesos reales del Catálogo.
+- **Presupuestos:** El botón "Editar" archiva la versión vieja y carga los tubos y el contexto (cliente, coeficiente) en Ingeniería para generar una nueva versión.
+- **OF (Órdenes de Fabricación):** Muestra código, peso real, fábricas y peso total del lote.
+- **Finanzas y Empleados:** Funcionando.
+
+## 4. SISTEMAS DE RESPALDO (BLINDADOS)
+- Supabase pausa proyectos inactivos: Se solucionó usando cron-job.org (ping diario a Supabase).
+- Backups de GitHub: Se arregló el workflow `backup.yml` (permisos `contents: write` y `git add -f`). Corre todos los lunes.
+
+## 5. PENDIENTES INMEDIATOS (Para el próximo chat)
+Necesito resolver 2 cosas:
+
+**A) Paquetes en la OF:**
+Quiero que en la Orden de Fabricación (vista previa y PDF) se muestre la cantidad de paquetes a armar.
+- Fórmula: `Math.ceil(cantidad / tipoPaquete)` (ej. si el paquete es de 19, y hay 1000 tubos, mostrar "19 un. (53 paq.)").
+- No debe mostrarse si el tipoPaquete es "1" (Sin empaquetar) o si es "palet".
+
+**B) Proveedores en el Catálogo:**
+Un mismo tubo con la misma medida puede ser distinto si usa cartón de distinto proveedor (DPM, COPSI, etc.). Actualmente, si cargo el mismo tubo con diferente proveedor, el catálogo lo ignora y no lo guarda como una nueva variante.
+- Solución: En la función `agregarItemPendiente`, al verificar si el tubo ya existe (`STATE.catalogo.find`), hay que comparar también `fabPrinc`, `fabTapa` y el `fab` de cada relleno.
+- ESTADO: Dejé un script llamado `diag59.js` para correr en el CMD. El próximo chat debe pedirme que ejecute ese diagnóstico para ver el código exacto y armar el script de fix.
+
+=============================================================
+INSTRUCCIÓN PARA LA IA: 
+"Retomemos TUBCOR. Leé este contexto. Necesito arreglar el punto A (Paquetes en OF) y el punto B (Proveedores en Catálogo). Empecemos por pedirme correr el diag59.js para ver el código actual."
+=============================================================
