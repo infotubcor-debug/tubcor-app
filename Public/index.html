@@ -3028,7 +3028,7 @@ function agregarItemPendiente(){
     mismosRellenos(c.rellenos, rellenosNuevos)
   );
 
-  let codigoFinal = existing ? existing.codigo : codigoBase;
+  let codigoFinal = codigoBase;
 
   const item = {
     itemId: uid('it'),
@@ -3076,6 +3076,45 @@ function agregarItemPendiente(){
       anchoTapa: N($('ingTapaAncho').value), gramajeTapa: N($('ingTapaGram').value), fabTapa: fabTapaNuevo
     });
     save(['catalogo']);
+  } else {
+    // Si el tubo ya existe en el catálogo pero cambió su peso (y por ende su código)
+    let catChanged = false;
+    let codigoViejo = existing.codigo;
+    
+    if (existing.pesoRealG !== pesoReal) { existing.pesoRealG = pesoReal; existing.pesoTeoricoG = pesoReal; catChanged = true; }
+    if (existing.codigo !== codigoFinal) { existing.codigo = codigoFinal; catChanged = true; }
+    
+    if (catChanged) {
+      save(['catalogo']);
+      // Si el código cambió, migramos la info a los presupuestos y pendientes
+      if (codigoViejo && codigoViejo !== codigoFinal) {
+        let presChanged = false;
+        // Actualizar presupuestos viejos
+        STATE.presupuestos.forEach(p => {
+          (p.items || []).forEach(it => {
+            if (it.codigo === codigoViejo && it.diametro === r.diam && it.longitud === r.long) {
+              it.codigo = codigoFinal;
+              it.pesoUnitG = r.pesoUnitG;
+              it.pesoUnitKg = r.pesoUnitKg;
+              it.pesoLoteKg = r.pesoLoteKg;
+              presChanged = true;
+            }
+          });
+        });
+        // Actualizar los ítems que estén en pantalla (pendientes)
+        STATE.pendientes.forEach(it => {
+          if (it.codigo === codigoViejo && it.diametro === r.diam && it.longitud === r.long) {
+            it.codigo = codigoFinal;
+            it.pesoUnitG = r.pesoUnitG;
+            it.pesoUnitKg = r.pesoUnitKg;
+            it.pesoLoteKg = r.pesoLoteKg;
+          }
+        });
+        if (presChanged) {
+          save(['presupuestos']);
+        }
+      }
+    }
   }
 
   STATE.pendientes.push(item);
