@@ -3131,7 +3131,10 @@ function generarPresupuesto(){
     clienteDomicilio: first.clienteDomicilio, clienteLocalidad: first.clienteLocalidad,
     clienteContacto: first.clienteContacto, clienteTelefono: first.clienteTelefono,
     clienteEmail: first.clienteEmail, condicionPago: first.condicionPago || '',
-    items: JSON.parse(JSON.stringify(STATE.pendientes)),
+    items: JSON.parse(JSON.stringify(STATE.pendientes)).map(function(it) {
+      if (!it.tipoPaquete) it.tipoPaquete = '1';
+      return it;
+    }),
     observacionesPresupuesto: $('obsPresupuesto').value.trim(),
     observacionesOF: '', creado: new Date().toISOString(),
     notasPrivadas: (function(){
