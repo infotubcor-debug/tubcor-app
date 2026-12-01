@@ -3064,58 +3064,35 @@ function agregarItemPendiente(){
   if (STATE.pendientes.length && STATE.pendientes[0].clienteId !== cliId) return toast('Todos los items deben ser del mismo cliente','err');
   if (!existing) {
     STATE.catalogo.push({
-      id: uid('cat'),
-      codigo: codigoFinal,
-      diametro: r.diam,
-      longitud: r.long,
-      espesor: r.espesor,
-      pesoTeoricoG: pesoReal,
-      pesoRealG: pesoReal,
+      id: uid('cat'), codigo: codigoFinal, diametro: r.diam, longitud: r.long,
+      espesor: r.espesor, pesoTeoricoG: pesoReal, pesoRealG: pesoReal,
       anchoPrinc: N($('ingPrincAncho').value), gramajePrinc: N($('ingPrincGram').value), fabPrinc: fabPrincNuevo,
-      rellenos: rellenosNuevos,
-      anchoTapa: N($('ingTapaAncho').value), gramajeTapa: N($('ingTapaGram').value), fabTapa: fabTapaNuevo
+      rellenos: rellenosNuevos, anchoTapa: N($('ingTapaAncho').value), gramajeTapa: N($('ingTapaGram').value), fabTapa: fabTapaNuevo
     });
     save(['catalogo']);
   } else {
-    // Si el tubo ya existe en el catálogo pero cambió su peso (y por ende su código)
-    let catChanged = false;
-    let codigoViejo = existing.codigo;
-    
-    if (existing.pesoRealG !== pesoReal) { existing.pesoRealG = pesoReal; existing.pesoTeoricoG = pesoReal; catChanged = true; }
-    if (existing.codigo !== codigoFinal) { existing.codigo = codigoFinal; catChanged = true; }
-    
-    if (catChanged) {
-      save(['catalogo']);
-      // Si el código cambió, migramos la info a los presupuestos y pendientes
-      if (codigoViejo && codigoViejo !== codigoFinal) {
-        let presChanged = false;
-        // Actualizar presupuestos viejos
-        STATE.presupuestos.forEach(p => {
-          (p.items || []).forEach(it => {
-            if (it.codigo === codigoViejo && it.diametro === r.diam && it.longitud === r.long) {
-              it.codigo = codigoFinal;
-              it.pesoUnitG = r.pesoUnitG;
-              it.pesoUnitKg = r.pesoUnitKg;
-              it.pesoLoteKg = r.pesoLoteKg;
-              presChanged = true;
-            }
-          });
-        });
-        // Actualizar los ítems que estén en pantalla (pendientes)
-        STATE.pendientes.forEach(it => {
-          if (it.codigo === codigoViejo && it.diametro === r.diam && it.longitud === r.long) {
-            it.codigo = codigoFinal;
-            it.pesoUnitG = r.pesoUnitG;
-            it.pesoUnitKg = r.pesoUnitKg;
-            it.pesoLoteKg = r.pesoLoteKg;
-          }
-        });
-        if (presChanged) {
-          save(['presupuestos']);
-        }
-      }
-    }
+    // Si el tubo existe, actualizamos sus datos en el catálogo
+    existing.codigo = codigoFinal;
+    existing.pesoRealG = pesoReal;
+    existing.pesoTeoricoG = pesoReal;
+    save(['catalogo']);
   }
+
+  // SINCRONIZACIÓN HISTÓRICA: Actualizar todas las OFs y Presupuestos viejos
+  let presChanged = false;
+  STATE.presupuestos.forEach(p => {
+    (p.items || []).forEach(it => {
+      // Si es el mismo tubo (mismo diámetro y largo) pero tiene otro peso/código
+      if (it.diametro === r.diam && it.longitud === r.long && it.codigo !== codigoFinal) {
+        it.codigo = codigoFinal;
+        it.pesoUnitG = r.pesoUnitG;
+        it.pesoUnitKg = r.pesoUnitKg;
+        it.pesoLoteKg = r.pesoLoteKg;
+        presChanged = true;
+      }
+    });
+  });
+  if (presChanged) save(['presupuestos']);
 
   STATE.pendientes.push(item);
   save(['pendientes', 'catalogo']); renderPendientes();
