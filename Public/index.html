@@ -3026,6 +3026,15 @@ function agregarItemPendiente(){
   }
 
   STATE.catalogo = STATE.catalogo || [];
+    // Migración automática de precio x kg a precio unitario
+    let migrado = false;
+    STATE.catalogo.forEach(c => {
+      if (!c.precioListaUnit && c.coefLista > 0 && c.pesoRealG > 0) {
+        c.precioListaUnit = Math.round(c.coefLista * (c.pesoRealG / 1000) * 100) / 100;
+        migrado = true;
+      }
+    });
+    if (migrado) { setTimeout(() => save(['catalogo']), 1000); }
   let existing = STATE.catalogo.find(c =>
     c.diametro === r.diam &&
     c.longitud === r.long &&
