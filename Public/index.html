@@ -4024,9 +4024,10 @@ async function pdfPresupuesto(p){
 
   p.items.forEach((it, idx) => {
     const __colorTxt = describirColorTubo(it).trim();
-    const hasEmp = (it.tipoPaquete && String(it.tipoPaquete) !== '1' && !String(it.tipoPaquete).startsWith('palet'));
-    const rowH = 18 + (__colorTxt ? 4 : 0) + (hasEmp ? 4 : 0);
-    
+    const txtEmp = textoEmpaquetadoCantidad(it.tipoPaquete, it.cantidad);
+    const linesEmp = txtEmp ? doc.splitTextToSize(txtEmp, colW[1] - 10).length : 0;
+    const rowH = 18 + (__colorTxt ? 4 : 0) + (linesEmp * 3.5);
+
     if (idx % 2 === 1){
       doc.setFillColor(250,251,252);
       doc.rect(M, y, W - 2*M, rowH, 'F');
@@ -4047,7 +4048,7 @@ async function pdfPresupuesto(p){
     doc.text('Espesor '+N(it.espesor).toFixed(2)+' mm', x + 3, yText);
     yText += 4;
     
-    if (hasEmp) {
+    if (txtEmp) {
       doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(VERDE[0],VERDE[1],VERDE[2]);
       const lines = doc.splitTextToSize(txtEmp, colW[1] - 10);
       doc.text(lines, x + 3, yText);
