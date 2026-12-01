@@ -2910,6 +2910,29 @@ function renderCalibrador(){
     });
   });
 
+  // Auto-migración: si el precio unitario está en 0, busca en los presupuestos viejos
+  if (!window.__tubcorMigratedPrices && STATE.catalogo && STATE.presupuestos) {
+    let updated = false;
+    const sortedPres = [...STATE.presupuestos].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
+    STATE.catalogo.forEach(c => {
+      if (!c.precioListaUnit || c.precioListaUnit === 0) {
+        for (const p of sortedPres) {
+          const item = (p.items || []).find(i => i.codigo === c.codigo);
+          if (item && item.precioVentaUnitario > 0) {
+            c.precioListaUnit = item.precioVentaUnitario;
+            updated = true;
+            break;
+          }
+        }
+      }
+    });
+    if (updated) { 
+      setTimeout(() => save(['catalogo']), 500); 
+      console.log('Precios migrados desde presupuestos.');
+    }
+    window.__tubcorMigratedPrices = true;
+  }
+  
   tb.innerHTML = htmlFinal;
 };
 
