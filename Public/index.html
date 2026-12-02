@@ -2175,9 +2175,11 @@ function recalcular(){
   const pastaHumedaInterno = adhSecoInterno / solidos;
   const pastaHumedaTapa = adhSecoTapa;
   const pastaTotal = pastaHumedaInterno + pastaHumedaTapa;
-  const activeIdGlobal = document.activeElement ? document.activeElement.id : '';
-  if (activeIdGlobal && (activeIdGlobal.startsWith('ing') || activeIdGlobal.startsWith('precio') || activeIdGlobal.startsWith('gf') || activeIdGlobal.startsWith('log') || activeIdGlobal.startsWith('mkt'))) {
-    window.__tubcorPrecioUnitManual = null;
+  if (!window.__ignoreClearPrice) {
+    const activeIdGlobal = document.activeElement ? document.activeElement.id : '';
+    if (activeIdGlobal && (activeIdGlobal.startsWith('ing') || activeIdGlobal.startsWith('precio') || activeIdGlobal.startsWith('gf') || activeIdGlobal.startsWith('log') || activeIdGlobal.startsWith('mkt'))) {
+      window.__tubcorPrecioUnitManual = null;
+    }
   }
 
   // Si el usuario está editando medidas o fajas, se descarta el peso real
@@ -2359,7 +2361,11 @@ function recalcular(){
     $('rSegLabel').textContent = tipoTxt + ' / ' + mercTxt; /* __labelNuevo */
   }
   if ($('ingCoefManual') && document.activeElement !== $('ingCoefManual')) {
-    $('ingCoefManual').value = __sinDatos ? '' : coefAplicado.toFixed(0);
+    if (window.__tubcorPrecioUnitManual && pesoUnitKg > 0) {
+            $('ingCoefManual').value = Math.round((window.__tubcorPrecioUnitManual / pesoUnitKg) * 100) / 100;
+          } else {
+            $('ingCoefManual').value = __sinDatos ? '' : coefAplicado.toFixed(0);
+          }
   }
   /* INYECTAR MARGEN Y CNC */
   if ($('ingMargenMostrado')) {
@@ -6000,7 +6006,9 @@ window.cargarTuboEnIngenieria = function(codigo) {
     window.__pesoRealForzado = c.pesoRealG || null;
     
     // Recalcular todo
+    window.__ignoreClearPrice = true;
     try { recalcular(); } catch(_) {}
+    window.__ignoreClearPrice = false;
     
     // Mantener la variable para que no se pierda al cambiar costos
     // window.__pesoRealForzado = null;
