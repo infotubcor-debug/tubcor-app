@@ -4322,7 +4322,7 @@ async function pdfOF(p){
   y += 7;
 
   p.items.forEach((it, idx) => {
-    const pack = etiquetaPaqueteConPaquetes(it.tipoPaquete, it.cantidad);
+    
     const corte = N(it.longitud)<750 ? 'Requiere corte adicional en CNC' : 'Salida directa de máquina';
     const rs_ = (it.rellenos||[{cant:it.cantRelleno,ancho:it.anchoRell,gramaje:it.gramajeRell}]).filter(r=>r.cant>0);
     const rowH = Math.max(30, 18 + rs_.length * 4);
@@ -4344,7 +4344,7 @@ async function pdfOF(p){
     if (__colorTxt2) doc.text(__colorTxt2, x + 3, y + 9.5);
     doc.text('Código: ' + (it.codigo || '—') + ' | Peso: ' + N(it.pesoUnitG).toFixed(0) + ' g', x + 3, y + 13);
     doc.text('Espesor: '+N(it.espesor).toFixed(2)+' mm', x + 3, y + 16.5);
-    doc.text('Empaquetado: '+pack, x + 3, y + 20);
+    
     doc.text(corte, x + 3, y + 23.5);
     const txtEmpOF = textoEmpaquetadoCantidad(it.tipoPaquete, it.cantidad);
     if (txtEmpOF) {
