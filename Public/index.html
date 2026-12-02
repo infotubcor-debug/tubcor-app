@@ -5985,6 +5985,12 @@ window.cargarTuboEnIngenieria = function(codigo) {
       window.__tubcorCoefManual = c.coefLista;
         if (c.precioListaUnit && c.precioListaUnit > 0) {
           window.__tubcorPrecioUnitManual = c.precioListaUnit;
+        const pesoKg = c.pesoRealG ? c.pesoRealG / 1000 : 0;
+        if (pesoKg > 0) {
+          const coefEquivalente = Math.round((c.precioListaUnit / pesoKg) * 100) / 100;
+          if ($('ingCoefManual')) $('ingCoefManual').value = coefEquivalente;
+          window.__tubcorCoefManual = coefEquivalente;
+        }
         } else {
           window.__tubcorPrecioUnitManual = null;
         }
