@@ -5940,22 +5940,17 @@ window.cargarTuboEnIngenieria = function(codigo) {
   const c = (STATE.catalogo||[]).find(x => x.codigo === codigo);
   if (!c) return;
 
-  // 1. Cambiamos a la pestaña Ingeniería
   if (typeof switchTab === 'function') switchTab('ingenieria');
 
-  // 2. Esperamos un instante a que se muestre la pestaña y llenamos los datos
   setTimeout(() => {
-    // Datos base
     if ($('ingDiam')) $('ingDiam').value = c.diametro;
     if ($('ingLong')) $('ingLong').value = c.longitud;
-    if ($('ingCant')) $('ingCant').value = 1; // Sugerimos 1, después lo cambia
+    if ($('ingCant')) $('ingCant').value = 1;
 
-    // Faja Principal
     if ($('ingPrincAncho')) $('ingPrincAncho').value = c.anchoPrinc;
     if ($('ingPrincGram')) $('ingPrincGram').value = c.gramajePrinc;
     if ($('ingPrincFab')) $('ingPrincFab').value = c.fabPrinc || '';
 
-    // Limpiar Rellenos anteriores
     for (let i = 1; i <= 4; i++) {
       const suf = i === 1 ? '' : i;
       if ($('ingRell' + suf + 'Cant')) $('ingRell' + suf + 'Cant').value = '';
@@ -5964,7 +5959,6 @@ window.cargarTuboEnIngenieria = function(codigo) {
       if ($('ingRell' + suf + 'Fab')) $('ingRell' + suf + 'Fab').value = '';
     }
 
-    // Cargar Rellenos
     if (c.rellenos && c.rellenos.length > 0) {
       c.rellenos.forEach((r, idx) => {
         const suf = idx === 0 ? '' : (idx + 1);
@@ -5973,49 +5967,46 @@ window.cargarTuboEnIngenieria = function(codigo) {
         if ($('ingRell' + suf + 'Gram')) $('ingRell' + suf + 'Gram').value = r.gramaje;
         if ($('ingRell' + suf + 'Fab')) $('ingRell' + suf + 'Fab').value = r.fab || '';
       });
-      
-      // Abrir el panel si hay más de 1 relleno
       if (c.rellenos.length > 1 && $('gruposRellenoExtras')) {
          $('gruposRellenoExtras').style.display = 'block';
       }
     }
 
-    // Tapa
     if ($('ingTapaAncho')) $('ingTapaAncho').value = c.anchoTapa;
     if ($('ingTapaGram')) $('ingTapaGram').value = c.gramajeTapa;
     if ($('ingTapaFab')) $('ingTapaFab').value = c.fabTapa || '';
 
-    // Precio de Lista (Coeficiente)
-    if (c.coefLista && c.coefLista > 0) {
-      if ($('ingCoefManual')) $('ingCoefManual').value = c.coefLista;
-      window.__tubcorCoefManual = c.coefLista;
-        if (c.precioListaUnit && c.precioListaUnit > 0) {
-          window.__tubcorPrecioUnitManual = c.precioListaUnit;
-        const pesoKg = c.pesoRealG ? c.pesoRealG / 1000 : 0;
-        if (pesoKg > 0) {
-          const coefEquivalente = Math.round((c.precioListaUnit / pesoKg) * 100) / 100;
-          if ($('ingCoefManual')) $('ingCoefManual').value = coefEquivalente;
-          window.__tubcorCoefManual = coefEquivalente;
-        }
-        } else {
-          window.__tubcorPrecioUnitManual = null;
-        }
+    const precioUnit = parseFloat(String(c.precioListaUnit || 0).replace(',', '.'));
+    const pesoKg = parseFloat(c.pesoRealG || 0) / 1000;
+
+    if (precioUnit > 0 && pesoKg > 0) {
+      window.__tubcorPrecioUnitManual = precioUnit;
+      const coefEquivalente = Math.round((precioUnit / pesoKg) * 100) / 100;
+      window.__tubcorCoefManual = coefEquivalente;
+      if ($('ingCoefManual')) $('ingCoefManual').value = coefEquivalente;
+    } else {
+      window.__tubcorPrecioUnitManual = null;
+      if (c.coefLista && c.coefLista > 0) {
+        window.__tubcorCoefManual = c.coefLista;
+        if ($('ingCoefManual')) $('ingCoefManual').value = c.coefLista;
+      }
     }
 
-    // Forzar el peso real guardado
     window.__pesoRealForzado = c.pesoRealG || null;
-    
-    // Recalcular todo
+
     window.__ignoreClearPrice = true;
     try { recalcular(); } catch(_) {}
     window.__ignoreClearPrice = false;
-    
-    // Mantener la variable para que no se pierda al cambiar costos
-    // window.__pesoRealForzado = null;
-    
+
+    // Forzar visualización después de recalcular para que no lo borre el modo sin_datos
+    if (window.__tubcorPrecioUnitManual) {
+      if ($('ingCoefManual')) $('ingCoefManual').value = Math.round((window.__tubcorPrecioUnitManual / (window.__pesoRealForzado / 1000 || 1)) * 100) / 100;
+      if ($('rPrecioU')) $('rPrecioU').textContent = money(window.__tubcorPrecioUnitManual);
+    }
+
     toast('Tubo cargado desde el Catálogo', 'ok');
-  }, 150); // 150ms para asegurar que la pestaña se dibujó
-};
+  }, 150);
+};;
 
 window.editarTuboCatalogo = function(busqueda){
   const c = (STATE.catalogo||[]).find(x => x.id === busqueda || x.codigo === busqueda);
