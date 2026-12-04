@@ -3299,7 +3299,7 @@ window.toggleArchivarPresupuesto = function(){
   const p = STATE.presupuestos.find(x=>x.id===STATE.config.ultimoPresupuestoId);
   if (!p) return;
   const eraArch = !!p.archivado;
-  p.archivado = !eraArch;
+  p.archivado = !eraArch; p.ofArchivada = p.archivado;
   save(['presupuestos']);
   renderPresupuestos();
   try { renderPresupuestosCliente(); } catch(_){}
