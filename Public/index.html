@@ -2191,7 +2191,7 @@ function recalcular(){
       'ingRell2Cant', 'ingRell2Ancho', 'ingRell2Gram',
       'ingRell3Cant', 'ingRell3Ancho', 'ingRell3Gram',
       'ingRell4Cant', 'ingRell4Ancho', 'ingRell4Gram',
-      'ingTapaAncho', 'ingTapaGram'
+      'ingTapaAncho', 'ingTapaGram', 'ingCoefManual'
     ];
     if (physicalInputs.includes(activeId)) {
       window.__pesoRealForzado = null; // Se editó la fórmula, vuelve al teórico
@@ -3100,7 +3100,7 @@ function agregarItemPendiente(){
     costoVariableTotal: r.costoVariableTotal, costoVariableUnit: r.costoVariableUnit,
     gfProrateado: r.gfProrateado, gfUnit: r.gfUnit,
     costoTotalUnit: r.costoTotalUnit,
-    precioVentaTotal: r.precioTotalSinIva, precioVentaUnitario: r.precioUnitSinIva,
+    precioVentaTotal: Math.round(r.precioUnitSinIva * r.cant * 100) / 100, precioVentaUnitario: r.precioUnitSinIva,
     precioVentaKg: r.precioKg, margen: r.margen, requiereCNC: r.requiereCNC,
     segmento: r.segmento || 'liviano',
     modoSegmento: r.modoSegmento || 'margen',
@@ -3108,6 +3108,8 @@ function agregarItemPendiente(){
     margenReal: r.margenReal || 0
   };
   if (STATE.pendientes.length && STATE.pendientes[0].clienteId !== cliId) return toast('Todos los items deben ser del mismo cliente','err');
+  window.__pesoRealForzado = null;
+  window.__tubcorPrecioUnitManual = null;
   if (!existing) {
     STATE.catalogo.push({
       id: uid('cat'), codigo: codigoFinal, diametro: r.diam, longitud: r.long,
