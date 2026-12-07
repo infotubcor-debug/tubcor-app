@@ -3610,6 +3610,20 @@ window.marcarTodasOFMes = function(mes, valor){
   try { window.renderTotalesMesOF(); } catch(_){}
 };
 window.renderTotalesMesOF = function(){
+// Reubicar visualmente el bloque de totales
+setTimeout(() => {
+  const totalesContainer = $('ofTotalesMesLista');
+  if (totalesContainer) {
+    const card = totalesContainer.closest('.card');
+    const previewCard = $('ofPreview') ? $('ofPreview').closest('.card') : null;
+    if (card && previewCard) {
+      previewCard.appendChild(card);
+      card.style.marginTop = '16px';
+    }
+  }
+}, 100);
+
+
   const cont = $('ofTotalesMesLista');
   const mesInput = $('ofTotalesMes');
   if (!cont || !mesInput) return;
@@ -3627,24 +3641,28 @@ window.renderTotalesMesOF = function(){
   let kgPapelTotal = 0;
   let kgAdhSecoTotal = 0;
   let kgAdhHumedoTotal = 0;
+
   presMes.forEach(p=>{
     (p.items||[]).forEach(it=>{
       const cant = Math.max(0, N(it.cantidad)||0);
+
+      // Principal
       if (N(it.anchoPrinc) > 0 && N(it.gramajePrinc) > 0) {
-        const k = 'P|' + N(it.anchoPrinc) + '|' + N(it.gramajePrinc);
-        if (!map[k]) map[k] = { tipo:'Principal', ancho:N(it.anchoPrinc), gramaje:N(it.gramajePrinc), kg:0, tubos:0, pres:new Set() };
+        const k = N(it.anchoPrinc) + '|' + N(it.gramajePrinc);
+        if (!map[k]) map[k] = { ancho:N(it.anchoPrinc), gramaje:N(it.gramajePrinc), kg:0, tubos:0, pres:new Set() };
         const kg = (N(it.kgPrinc)/1000) * cant;
         map[k].kg += kg;
         map[k].tubos += cant;
         map[k].pres.add(p.numero);
         kgPapelTotal += kg;
       }
-      /* renderTotalesMesOF multi */
+
+      // Rellenos
       const totalCapasRell = (it.rellenos || [{cant:it.cantRelleno}]).reduce((s,r)=>s+(parseInt(r.cant)||0),0) || 1;
       (it.rellenos || [{cant:it.cantRelleno,ancho:it.anchoRell,gramaje:it.gramajeRell}]).forEach(rr => {
         if (N(rr.ancho) > 0 && N(rr.gramaje) > 0 && (parseInt(rr.cant)||0) > 0) {
-          const k = 'R|' + N(rr.ancho) + '|' + N(rr.gramaje);
-          if (!map[k]) map[k] = { tipo:'Relleno', ancho:N(rr.ancho), gramaje:N(rr.gramaje), kg:0, tubos:0, pres:new Set() };
+          const k = N(rr.ancho) + '|' + N(rr.gramaje);
+          if (!map[k]) map[k] = { ancho:N(rr.ancho), gramaje:N(rr.gramaje), kg:0, tubos:0, pres:new Set() };
           const kg = (N(it.kgRell) * (parseInt(rr.cant)||0) / totalCapasRell / 1000) * cant;
           map[k].kg += kg;
           map[k].tubos += cant;
@@ -3652,53 +3670,32 @@ window.renderTotalesMesOF = function(){
           kgPapelTotal += kg;
         }
       });
+
+      // Tapa
       if (N(it.anchoTapa) > 0 && N(it.gramajeTapa) > 0) {
-        const k = 'T|' + N(it.anchoTapa) + '|' + N(it.gramajeTapa);
-        if (!map[k]) map[k] = { tipo:'Tapa', ancho:N(it.anchoTapa), gramaje:N(it.gramajeTapa), kg:0, tubos:0, pres:new Set() };
+        const k = N(it.anchoTapa) + '|' + N(it.gramajeTapa);
+        if (!map[k]) map[k] = { ancho:N(it.anchoTapa), gramaje:N(it.gramajeTapa), kg:0, tubos:0, pres:new Set() };
         const kg = (N(it.kgTapa)/1000) * cant;
         map[k].kg += kg;
         map[k].tubos += cant;
         map[k].pres.add(p.numero);
         kgPapelTotal += kg;
       }
+
+      // Adhesivos
       kgAdhSecoTotal += (N(it.adhSecoKg) || 0) * cant;
       kgAdhHumedoTotal += (N(it.pastaTotalKg) || 0) * cant;
     });
   });
 
-  const lista = Object.values(map).sort((a,b)=>(a.tipo+a.gramaje).localeCompare(b.tipo+b.gramaje));
+  const lista = Object.values(map).sort((a,b) => a.ancho - b.ancho || a.gramaje - b.gramaje);
   const kgPorGramaje = {};
   lista.forEach(c => {
     const g = Number(c.gramaje);
-    if (g > 0) {
-      kgPorGramaje[g] = (kgPorGramaje[g] || 0) + c.kg;
-    }
+    if (g > 0) kgPorGramaje[g] = (kgPorGramaje[g] || 0) + c.kg;
   });
   const gramajesLista = Object.keys(kgPorGramaje).sort((a,b) => Number(a) - Number(b));
-  
   const mermaPct = N($('ingDesperdicio') ? $('ingDesperdicio').value : 10)/100;
-
-  const tubosMap = {};
-  presMes.forEach(p => {
-    (p.items || []).forEach(it => {
-      const key = (it.diametro||0) + '|' + (it.longitud||0) + '|' + (it.tipoPaquete || '1');
-      if (!tubosMap[key]) {
-        tubosMap[key] = { diametro: it.diametro, longitud: it.longitud, tipoPaquete: it.tipoPaquete || '1', cantidad: 0 };
-      }
-      tubosMap[key].cantidad += N(it.cantidad);
-    });
-  });
-  const tubosLista = Object.values(tubosMap).sort((a,b) => a.diametro - b.diametro || a.longitud - b.longitud);
-  let tubosHtml = '<div class="text-[11px] font-extrabold text-slate-700 uppercase mt-3 mb-2 text-center">Tubos a fabricar</div>' +
-    '<table style="margin-bottom:12px"><thead><tr><th>Medidas (Ø x Largo)</th><th>Cant. Tubos</th><th>Empaque</th><th>Cant. Paquetes</th></tr></thead><tbody>';
-  tubosLista.forEach(t => {
-    const tp = String(t.tipoPaquete);
-    const pStr = etiquetaPaquete(tp);
-    const paquetes = stringPaquetes(tp, t.cantidad);
-
-    tubosHtml += '<tr><td>Ø' + t.diametro + ' x ' + t.longitud + ' mm</td><td class="num"><b>' + t.cantidad.toLocaleString('es-AR') + '</b></td><td>' + pStr + '</td><td class="num"><b>' + (paquetes !== '-' ? paquetes.toLocaleString('es-AR') : '-') + '</b></td></tr>';
-  });
-  tubosHtml += '</tbody></table>';
 
   /* === PE con mezcla real (ponderado por kg) === */
   let __totalPesoLote = 0, __totalPrecio = 0, __totalCostoVar = 0;
