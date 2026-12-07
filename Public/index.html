@@ -3667,6 +3667,15 @@ window.renderTotalesMesOF = function(){
   });
 
   const lista = Object.values(map).sort((a,b)=>(a.tipo+a.gramaje).localeCompare(b.tipo+b.gramaje));
+  const kgPorGramaje = {};
+  lista.forEach(c => {
+    const g = Number(c.gramaje);
+    if (g > 0) {
+      kgPorGramaje[g] = (kgPorGramaje[g] || 0) + c.kg;
+    }
+  });
+  const gramajesLista = Object.keys(kgPorGramaje).sort((a,b) => Number(a) - Number(b));
+  
   const mermaPct = N($('ingDesperdicio') ? $('ingDesperdicio').value : 10)/100;
 
   const tubosMap = {};
@@ -3726,38 +3735,48 @@ window.renderTotalesMesOF = function(){
       <div class="kpi"><div class="k-label">Papel total del mes</div><div class="k-value text-[14px]">${kgPapelTotal.toFixed(1)} kg</div></div>
       <div class="kpi"><div class="k-label">Con merma (${(mermaPct*100).toFixed(0)}%)</div><div class="k-value text-[14px]" style="color:#b45309">${(kgPapelTotal*(1+mermaPct)).toFixed(1)} kg</div></div>
     </div>
-    <table>
-      <thead>
-        <tr><th>Tipo</th><th>Ancho (mm)</th><th>Gramaje</th><th class="num">Kg necesarios</th><th class="num">Con merma</th><th class="num">OFs</th></tr>
-      </thead>
-      <tbody>
-        ${lista.map(c=>`
-          <tr>
-            <td>${esc(c.tipo)}</td>
-            <td>${c.ancho}</td>
-            <td>${c.gramaje} g/m²</td>
-            <td class="num"><b>${c.kg.toFixed(2)}</b></td>
-            <td class="num" style="color:#b45309">${(c.kg*(1+mermaPct)).toFixed(2)} kg</td>
-            <td class="num">${c.pres.size}</td>
-          </tr>`).join('')}
-        <tr style="background:#f0fdf4;font-weight:700">
-          <td colspan="3">TOTAL</td>
-          <td class="num">${kgPapelTotal.toFixed(2)} kg</td>
-          <td class="num" style="color:#b45309">${(kgPapelTotal*(1+mermaPct)).toFixed(2)} kg</td>
-          <td class="num">${presMes.length}</td>
-        </tr>
-        <tr style="background:#f8fafc;font-weight:700">
-        <td colspan="3">Adhesivo Húmedo (Lote)</td>
-        <td class="num" colspan="2">${kgAdhHumedoTotal.toFixed(2)} kg</td>
-        <td class="num"></td>
-      </tr>
-      <tr style="background:#f8fafc;font-weight:700">
-        <td colspan="3">Adhesivo Seco (Lote)</td>
-        <td class="num" colspan="2">${kgAdhSecoTotal.toFixed(2)} kg</td>
-        <td class="num"></td>
-      </tr>
-      </tbody>
-    </table>
+    <div class="grid grid-cols-2 gap-4">
+      <!-- Tabla Izquierda: Detalle por ancho y gramaje -->
+      <table>
+        <thead>
+          <tr><th>Tipo</th><th>Ancho (mm)</th><th>Gramaje</th><th class="num">Kg Netos</th><th class="num">C/Merma</th></tr>
+        </thead>
+        <tbody>
+          ${lista.map(c=>`
+            <tr>
+              <td>${esc(c.tipo)}</td>
+              <td>${c.ancho}</td>
+              <td>${c.gramaje} g/m²</td>
+              <td class="num"><b>${c.kg.toFixed(2)}</b></td>
+              <td class="num" style="color:#b45309">${(c.kg*(1+mermaPct)).toFixed(2)} kg</td>
+            </tr>`).join('')}
+          <tr style="background:#f0fdf4;font-weight:700">
+            <td colspan="3">TOTAL</td>
+            <td class="num">${kgPapelTotal.toFixed(2)} kg</td>
+            <td class="num" style="color:#b45309">${(kgPapelTotal*(1+mermaPct)).toFixed(2)} kg</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Tabla Derecha: Resumen por gramaje -->
+      <table>
+        <thead>
+          <tr><th>Por Gramaje</th><th class="num">Kg Netos</th><th class="num">Kg C/Merma</th></tr>
+        </thead>
+        <tbody>
+          ${gramajesLista.map((g, idx) => {
+            const colorFondo = idx % 2 === 0 ? '#fef08a' : '#bfdbfe';
+            return `
+            <tr style="background:${colorFondo}">
+              <td><b>${g} g/m²</b></td>
+              <td class="num"><b>${kgPorGramaje[g].toFixed(2)} kg</b></td>
+              <td class="num" style="color:#b45309"><b>${(kgPorGramaje[g]*(1+mermaPct)).toFixed(2)} kg</b></td>
+            </tr>`;
+          }).join('')}
+          ${gramajesLista.length === 0 ? '<tr><td colspan="3" class="text-center">Sin datos</td></tr>' : ''}
+        </tbody>
+      </table>
+    </div>
     </div>
     <div style="margin-top:12px;padding:10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px">
       <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="togglePESeccion()">
