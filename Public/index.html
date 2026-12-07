@@ -733,9 +733,27 @@ table tbody tr:hover{background:#f8fafc}
 
 <section class="section" id="tab-of">
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
-    
+    <!-- Columna Izquierda: Lista de OFs -->
+    <div class="card">
+      <div class="flex items-center justify-between mb-2 gap-2">
+        <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-list-check" style="color:#16a34a"></i> Órdenes de fabricación</div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn btn-secondary btn-sm" id="btnVerArchivadas" onclick="toggleVerArchivadas()" style="font-size:10px;padding:3px 8px"><i class="fa-solid fa-folder"></i> Arch</button>
+          <span class="badge badge-gray" id="ofCount">0</span>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="flex items-center justify-between mb-2" style="cursor:pointer" onclick="toggleOFSeccion()">
+          <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide">Listado</div>
+          <span id="ofSeccionChevron" style="font-size:12px;font-weight:700;color:#475569">▼</span>
+        </div>
+        <div id="ofListaWrap">
+          <div id="ofLista" style="max-height:600px;overflow:auto;display:grid;gap:6px"></div>
+        </div>
       </div>
     </div>
+
+    <!-- Columna Derecha: Vista Previa y Totales Abajo -->
     <div class="card lg:col-span-2">
       <div id="ofVacio" class="empty">Seleccioná una orden de la lista.</div>
       <div id="ofPreview" style="display:none">
@@ -746,35 +764,18 @@ table tbody tr:hover{background:#f8fafc}
         </div>
         <div id="ofPaper" style="max-height:75vh;overflow:auto;background:#e2e8f0;padding:14px;border-radius:8px"></div>
       </div>
-      <!-- Totales Movido Aca -->
-      <div class="card">
-      <div class="flex items-center justify-between mb-2 gap-2">
-        <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-list-check" style="color:#16a34a"></i> Órdenes de fabricación y totales</div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <button class="btn btn-secondary btn-sm" id="btnVerArchivadas" onclick="toggleVerArchivadas()" style="font-size:10px;padding:3px 8px"><i class="fa-solid fa-folder"></i> Arch</button>
-          <span class="badge badge-gray" id="ofCount">0</span>
-        </div>
-      </div>
 
-      <div style="margin-top:10px">
-        <div class="flex items-center justify-between mb-2" style="cursor:pointer" onclick="toggleOFSeccion()">
-          <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide">Órdenes de fabricación</div>
-          <span id="ofSeccionChevron" style="font-size:12px;font-weight:700;color:#475569">▼</span>
-        </div>
-        <div id="ofListaWrap">
-          <div id="ofLista" style="max-height:600px;overflow:auto;display:grid;gap:6px"></div>
-        </div>
-      </div>
-
-      <div class="mt-3 pt-3 border-t border-slate-200">
+      <!-- Bloque de Totales movido correctamente debajo de la vista previa -->
+      <div class="mt-4 pt-4 border-t border-slate-200" id="ofTotalesSection">
         <div class="flex items-center justify-between mb-2" style="cursor:pointer" onclick="toggleTotalesSeccion()">
-          <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide">Totales del mes</div>
+          <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide"><i class="fa-solid fa-calculator" style="color:#16a34a"></i> Totales del mes</div>
           <div style="display:flex;align-items:center;gap:6px" onclick="event.stopPropagation()">
             <input id="ofTotalesMes" type="month" onchange="renderTotalesMesOF()" style="width:auto;font-size:11px;padding:4px 8px"/>
             <span id="totalesSeccionChevron" onclick="toggleTotalesSeccion()" style="font-size:12px;font-weight:700;color:#475569;cursor:pointer">▼</span>
           </div>
         </div>
-        <div id="ofTotalesMesLista"><div class="empty">Selecciona un mes.</div></div>
+        <div id="ofTotalesMesLista" style="max-height:60vh;overflow:auto"><div class="empty">Selecciona un mes.</div></div>
+      </div>
     </div>
   </div>
 </section>
