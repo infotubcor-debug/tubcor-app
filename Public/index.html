@@ -4880,7 +4880,7 @@ function renderFinCobrar(){
   const hoy = new Date();
   let total = 0, vencido = 0, facturadoMes = 0, count = 0;
   const rows = [];
-  STATE.presupuestos.forEach(p=>{
+  STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*1.21, 0);
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
