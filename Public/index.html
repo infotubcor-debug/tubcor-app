@@ -719,6 +719,14 @@ table tbody tr:hover{background:#f8fafc}
       <div id="presPreview" style="display:none">
         <div class="flex justify-end gap-2 mb-2">
           <button class="btn btn-secondary btn-sm" id="btnArchivarPres" onclick="toggleArchivarPresupuesto()"><i class="fa-solid fa-folder"></i> <span id="btnArchivarTexto">Archivar</span></button>
+          <div style="display:flex;align-items:center;gap:6px;margin-right:auto">
+            <span style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">IVA:</span>
+            <select id="presIvaSelect" onchange="cambiarIvaPresupuesto()" style="width:auto;font-size:12px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;color:#0f172a">
+              <option value="21">21%</option>
+              <option value="10.5">10,5%</option>
+              <option value="0">0% (Sin IVA)</option>
+            </select>
+          </div>
           <button class="btn btn-secondary btn-sm" onclick="editarDescuentoPresupuesto()"><i class="fa-solid fa-percent"></i> Descuento pronto pago</button>
           <button class="btn btn-secondary btn-sm" onclick="editarPresupuesto()"><i class="fa-solid fa-pen"></i> Editar</button>
           <button class="btn btn-secondary btn-sm" onclick="editarObsPresupuesto()"><i class="fa-solid fa-comment"></i> Observaciones</button>
@@ -3193,6 +3201,7 @@ function generarPresupuesto(){
       if (!it.tipoPaquete) it.tipoPaquete = '1';
       return it;
     }),
+    ivaPct: 21,
     observacionesPresupuesto: $('obsPresupuesto').value.trim(),
     observacionesOF: '', creado: new Date().toISOString(),
     notasPrivadas: (function(){
@@ -3327,6 +3336,8 @@ window.toggleArchivarPresupuesto = function(){
 };
 function renderPreviewPresupuesto(){
   const p = STATE.presupuestos.find(x=>x.id===STATE.config.ultimoPresupuestoId);
+  const selIva = $('presIvaSelect');
+  if (selIva) selIva.value = p.ivaPct !== undefined ? p.ivaPct : 21;
   if (!p){ $('presVacio').style.display='block'; $('presPreview').style.display='none'; return; }
   $('presVacio').style.display='none';
   $('presPreview').style.display='block';
@@ -3461,9 +3472,10 @@ function describirColorTubo(item){
 
 
 function renderPaperPresupuesto(p){
+  const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
   const items = p.items||[];
   const subtotal = items.reduce((s,x)=>s+N(x.precioVentaTotal),0);
-  const iva = subtotal*0.21;
+  const iva = subtotal * (ivaPct / 100);
   const total = subtotal + iva;
   return `<div class="paper">
     <div class="paper-header">
@@ -3509,11 +3521,11 @@ function renderPaperPresupuesto(p){
         <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
         <div class="row" style="color:#16a34a"><span>Descuento pronto pago (${p.descuentoPct}%)</span><b>-${money(subtotal * p.descuentoPct / 100)}</b></div>
         <div class="row"><span>Subtotal con descuento</span><b>${money(subtotal * (1 - p.descuentoPct/100))}</b></div>
-        <div class="row"><span>IVA (21%)</span><b>${money(subtotal * (1 - p.descuentoPct/100) * 0.21)}</b></div>
-        <div class="row grand"><span>TOTAL</span><span>${money(subtotal * (1 - p.descuentoPct/100) * 1.21)}</span></div>
+        <div class="row"><span>IVA (21%)</span><b>${money(subtotal * (1 - (p.descuentoPct||0)/100) * (ivaPct/100))}</b></div>
+        <div class="row grand"><span>TOTAL</span><span>${money(subtotal * (1 - (p.descuentoPct||0)/100) * (1 + ivaPct/100))}</span></div>
       ` : `
         <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
-        <div class="row"><span>IVA (21%)</span><b>${money(iva)}</b></div>
+        <div class="row"><span>IVA (${ivaPct}%)</span><b>${money(iva)}</b></div>
         <div class="row grand"><span>TOTAL</span><span>${money(total)}</span></div>
       `}
     </div></div>${p.observacionesPresupuesto?`<div class="paper-obs"><b>OBSERVACIONES</b><br/>${esc(p.observacionesPresupuesto).replace(/\n/g,'<br/>')}</div>`:''}
@@ -4081,6 +4093,7 @@ function eliminarPresupuesto(){
 
 /* ========== PDFs ========== */
 async function pdfPresupuesto(p){
+  const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF('p','mm','a4');
   const W=210, M=15;
@@ -4250,7 +4263,7 @@ async function pdfPresupuesto(p){
   const subConDesc = subOrig * (1 - descPct/100);
   const descImporte = subOrig - subConDesc;
   const sub = subOrig;
-  const iva = subConDesc * 0.21;
+  const iva = subConDesc * (ivaPct / 100);
   const tot = subConDesc + iva;
   const tw = 80;
   const tx = W - M - tw;
@@ -4274,7 +4287,7 @@ async function pdfPresupuesto(p){
   }
 
   doc.setFont('helvetica','normal'); doc.setTextColor(GRIS_LABEL[0],GRIS_LABEL[1],GRIS_LABEL[2]);
-  doc.text('IVA (21%)', tx, y);
+  doc.text('IVA (' + ivaPct + '%)', tx, y);
   doc.setFont('helvetica','bold'); doc.setTextColor(NEGRO[0],NEGRO[1],NEGRO[2]);
   doc.text(money(iva), W - M, y, {align:'right'});
   y += 3;
@@ -4881,7 +4894,8 @@ function renderFinCobrar(){
   let total = 0, vencido = 0, facturadoMes = 0, count = 0;
   const rows = [];
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
-    const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*1.21, 0);
+    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*(1+ivaPct/100), 0);
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
     if (pend > 0){
@@ -5093,7 +5107,8 @@ function renderFinanzas(){
   const enCartera = totalEcheqPorEstado('en_cartera') + totalEcheqPorEstado('depositado');
   let porCobrar = 0;
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
-    const t = p.items.reduce((a,x)=>a + N(x.precioVentaTotal)*1.21, 0);
+    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    const t = p.items.reduce((a,x)=>a + N(x.precioVentaTotal)*(1+ivaPct/100), 0);
     const c = cobradoDocumento(p.id);
     porCobrar += Math.max(0, t - c);
   });
