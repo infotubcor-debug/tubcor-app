@@ -4630,7 +4630,7 @@ function renderProduccion(){
   const sel = $('prOF'); if (!sel) return;
   const cur = sel.value;
   sel.innerHTML = '<option value="">— Seleccionar OF —</option>' +
-    STATE.presupuestos.slice().reverse().map(p=>`<option value="${p.id}">${esc(p.ordenNumero)} · ${esc(p.clienteRazonSocial)}</option>`).join('');
+    STATE.presupuestos.filter(p => !p.archivado).slice().reverse().map(p=>`<option value="${p.id}">${esc(p.ordenNumero)} · ${esc(p.clienteRazonSocial)}</option>`).join('');
   if (cur && STATE.presupuestos.some(p=>p.id===cur)) sel.value = cur;
   const mes = today().slice(0,7);
   const mesProd = STATE.produccion.filter(p=>(p.fecha||'').slice(0,7)===mes);
@@ -5092,7 +5092,7 @@ function renderFinanzas(){
   const saldoTot = STATE.bancos.reduce((s,b)=>s + saldoCuenta(b.id), 0);
   const enCartera = totalEcheqPorEstado('en_cartera') + totalEcheqPorEstado('depositado');
   let porCobrar = 0;
-  STATE.presupuestos.forEach(p=>{
+  STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const t = p.items.reduce((a,x)=>a + N(x.precioVentaTotal)*1.21, 0);
     const c = cobradoDocumento(p.id);
     porCobrar += Math.max(0, t - c);
