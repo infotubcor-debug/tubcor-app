@@ -5022,6 +5022,25 @@ function registrarCobro(presId){
   if (impStr === null) return;
   const importe = N(impStr);
   if (!(importe > 0)) return toast('Importe inválido','err');
+  const excedente = importe - pend;
+  if (excedente > 1) {
+    const guardar = confirm(`El cliente está pagando ${money(excedente)} de más.\n\n¿Querés guardar este excedente como Saldo a Favor del cliente para futuras compras?`);
+    if (guardar) {
+      STATE.saldosAFavor = STATE.saldosAFavor || [];
+      STATE.saldosAFavor.push({
+        id: uid('sf'),
+        clienteId: p.clienteId,
+        clienteRazonSocial: p.clienteRazonSocial,
+        fecha: today(),
+        importe: excedente,
+        concepto: 'Excedente de pago ' + p.numero,
+        usado: false
+      });
+      if (typeof save === 'function') save(['saldosAFavor']);
+      toast('Saldo a favor guardado para ' + p.clienteRazonSocial, 'ok');
+    }
+  }
+      
   const medio = prompt('Medio: 1) Transferencia  2) Efectivo  3) eCheq\n\nIngresá número:', '1');
   if (medio === null) return;
   if (medio === '1'){
