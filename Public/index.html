@@ -3503,14 +3503,14 @@ function renderPaperPresupuesto(p){
     <div class="paper-section">DATOS DEL CLIENTE</div>
     <div class="grid-2">
       <div>
-        <div class="lbl">Razón Social</div><div class="val">${esc(p.clienteRazonSocial)}</div>
-        <div class="lbl">CUIT</div><div class="val">${esc(p.clienteCUIT)}</div>
-        <div class="lbl">Condición IVA</div><div class="val">${esc(p.clienteCondicionIVA||'—')}</div>
+        <div><div class="lbl">Razón Social</div><div class="val">${esc(p.clienteRazonSocial)}</div></div>
+        <div><div class="lbl">CUIT</div><div class="val">${esc(p.clienteCUIT)}</div></div>
+        <div><div class="lbl">Condición IVA</div><div class="val">${esc(p.clienteCondicionIVA||'—')}</div></div>
       </div>
       <div>
-        <div class="lbl">Domicilio</div><div class="val">${esc(p.clienteDomicilio||'—')}</div>
-        <div class="lbl">Localidad</div><div class="val">${esc(p.clienteLocalidad||'—')}</div>
-        <div class="lbl">Contacto</div><div class="val">${esc(p.clienteContacto||'—')} ${p.clienteTelefono?'· '+p.clienteTelefono:''}</div>
+        <div><div class="lbl">Domicilio</div><div class="val">${esc(p.clienteDomicilio||'—')}</div></div>
+        <div><div class="lbl">Localidad</div><div class="val">${esc(p.clienteLocalidad||'—')}</div></div>
+        <div><div class="lbl">Contacto</div><div class="val">${esc(p.clienteContacto||'—')} ${p.clienteTelefono?'· '+p.clienteTelefono:''}</div></div>
       </div>
     </div>
 
