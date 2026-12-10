@@ -4938,7 +4938,8 @@ function renderFinCobrar(){
 }
 function registrarCobro(presId){
   const p = STATE.presupuestos.find(x=>x.id===presId); if (!p) return;
-  const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*1.21, 0);
+  const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*(1+ivaPct/100), 0);
   const cob = cobradoDocumento(presId);
   const pend = Math.max(0, totalDoc - cob);
   const impStr = prompt(`Importe del cobro para ${p.numero}\nPendiente: ${money(pend)}\n\nIngresá el importe:`, pend.toFixed(2));
