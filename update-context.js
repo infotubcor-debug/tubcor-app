@@ -19,7 +19,7 @@ Supabase ref: crkhdmpwvvozguyywrem
 ## 2. ARQUITECTURA Y REGLAS DE CÓDIGO (CRÍTICO)
 - Frontend: HTML + Tailwind + JS vanilla en un solo archivo \`Public/index.html\`.
 - Backend: Node.js + Express (\`server.js\`).
-- Base de datos: Supabase (tabla \`state\`, id=1).
+- Base de datos: Supabase (tablas \`state\` y \`users\`).
 - REGLAS DE SCRIPTING:
   - NUNCA usar replace() con $ o multi-línea (falla por CRLF).
   - Usar slice + indexOf (anclas) para reemplazos seguros.
@@ -28,7 +28,13 @@ Supabase ref: crkhdmpwvvozguyywrem
   - Siempre hacer backup del archivo local y validar con \`node -e\` la sintaxis.
 - Workflow Git: \`git pull\` (por el bot de backups) -> \`git add\` -> \`git commit\` -> \`git push\`. Render hace el deploy automático.
 
-## 3. ESTADO ACTUAL DE LAS PESTAÑAS (DETALLE EXHAUSTIVO)
+## 3. SEGURIDAD (AUDITADO Y BLINDADO)
+- **Login Real (Backend):** La App cuenta con una pantalla de login que consulta al servidor (\`/api/auth/login\`). Si el usuario y contraseña son correctos, el servidor devuelve un Token de sesión que se guarda en \`localStorage\`.
+- **Middleware \`requireAuth\`:** Todas las rutas de datos (\`/api/state\`) pasan por este "guardaespaldas". Si no hay un Token válido, el servidor devuelve Error 401 y no expone ningún dato.
+- **Sin contraseñas en el código:** No hay usuarios ni claves hardcodeadas en el HTML. Los usuarios se validan contra la tabla \`users\` de Supabase.
+- **Conexión Encriptada:** Todo el tráfico entre la App, Render y Supabase viaja por HTTPS.
+
+## 4. ESTADO ACTUAL DE LAS PESTAÑAS (DETALLE EXHAUSTIVO)
 
 - **INGENIERÍA:**
   - Cálculo de costos, matriz de precios, panel logístico (pallets), panel de factor de proceso (read-only).
@@ -62,28 +68,29 @@ Supabase ref: crkhdmpwvvozguyywrem
 
 - **FINANZAS, EMPLEADOS, PRODUCCIÓN:** Funcionando (producción se usa para calcular el punto de equilibrio real).
 
-## 4. SISTEMAS DE RESPALDO (BLINDADOS)
+## 5. SISTEMAS DE RESPALDO
 - Supabase pausa proyectos inactivos: Se solucionó usando cron-job.org (ping diario a Supabase).
 - Backups de GitHub: Workflow \`backup.yml\` con permisos \`contents: write\` y \`git add -f\`. Corre todos los lunes.
 
-## 5. ÚLTIMOS CAMBIOS REALIZADOS (07/12/2026)
+## 6. ÚLTIMOS CAMBIOS REALIZADOS (07/12/2026)
 - Unificación del layout de OF y PRES (Lista izquierda, Preview derecha, Totales abajo).
 - Eliminación de scrolls internos y filtros de fecha en los totales (ahora suma todo lo tildado).
 - Implementación de acordeones (desplegables por mes) en las listas de OF y PRES.
 - Inyección de la doble tabla de consumos (Ancho/Gramaje y Por Gramaje) con colores.
 - Limpieza total de "fantasmas" de peso/precio para cálculos al centavo.
 - Se quitó la solapa "Listado" que estorbaba en la pestaña OF.
+- Auditoría de seguridad: Confirmado que el login es real, usa Token y las rutas están protegidas con \`requireAuth\`.
 
-## 6. PENDIENTES / OBSERVACIONES (Para el próximo chat)
+## 7. PENDIENTES / OBSERVACIONES (Para el próximo chat)
 - **Código de Catálogo:** Actualmente el \`codigo\` (ej. 77-100-51) es el mismo para variantes con distinto proveedor. Evaluar si se le quiere agregar un sufijo (ej. 77-100-51-DPM) para distinguirlos visualmente en el árbol.
 - **Módulo Producción:** Vincular el módulo de Producción con las OFs entregadas para actualizar automáticamente las barras de progreso del Punto de Equilibrio.
 
 =============================================================
 INSTRUCCIÓN PARA LA IA: 
-"Retomemos TUBCOR. Leé este contexto actualizado. Ya están resueltos los precios unitarios, los consumos, las tablas de cartón y los acordeones por mes. Preguntame en qué queremos trabajar hoy."
+"Retomemos TUBCOR. Leé este contexto actualizado. La seguridad ya fue auditada y el login es seguro. Preguntame en qué queremos trabajar hoy."
 =============================================================
 `;
 
 const file = path.join(__dirname, 'CONTEXTO_TUBCOR.txt');
 fs.writeFileSync(file, texto, 'utf8');
-console.log('✅ Archivo generado con éxito en:', file);
+console.log('✅ Archivo de contexto actualizado con la auditoría de seguridad en:', file);
