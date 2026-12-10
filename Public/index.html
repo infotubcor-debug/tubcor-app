@@ -3513,16 +3513,16 @@ function renderPaperPresupuesto(p){
     </div>
 
     <div class="paper-section">DATOS DEL CLIENTE</div>
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-bottom:12px;">
+    <div class="grid-2">
       <div>
-        <div style="margin-bottom:6px;"><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">Razón Social</div><div style="font-size:11px;color:#0f172a;font-weight:700;">${esc(datosClienteActual(p).razonSocial||'—')}</div></div>
-        <div style="margin-bottom:6px;"><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">CUIT</div><div style="font-size:11px;color:#0f172a;">${esc(datosClienteActual(p).cuit||'—')}</div></div>
-        <div><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">Condición IVA</div><div style="font-size:11px;color:#0f172a;">${esc(datosClienteActual(p).condicionIVA||'—')}</div></div>
+        <div><div class="lbl">Razón Social</div><div class="val">${esc(p.clienteRazonSocial)}</div></div>
+        <div><div class="lbl">CUIT</div><div class="val">${esc(p.clienteCUIT)}</div></div>
+        <div><div class="lbl">Condición IVA</div><div class="val">${esc(p.clienteCondicionIVA||'—')}</div></div>
       </div>
       <div>
-        <div style="margin-bottom:6px;"><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">Domicilio</div><div style="font-size:11px;color:#0f172a;">${esc(datosClienteActual(p).domicilio||'—')}</div></div>
-        <div style="margin-bottom:6px;"><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">Localidad</div><div style="font-size:11px;color:#0f172a;">${esc(datosClienteActual(p).localidad||'—')}</div></div>
-        <div><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">Contacto</div><div style="font-size:11px;color:#0f172a;">${esc(contactoConTelefono(p))}</div></div>
+        <div><div class="lbl">Domicilio</div><div class="val">${esc(p.clienteDomicilio||'—')}</div></div>
+        <div><div class="lbl">Localidad</div><div class="val">${esc(p.clienteLocalidad||'—')}</div></div>
+        <div><div class="lbl">Contacto</div><div class="val">${esc(p.clienteContacto||'—')} ${p.clienteTelefono?'· '+p.clienteTelefono:''}</div></div>
       </div>
     </div>
 
@@ -3542,8 +3542,8 @@ function renderPaperPresupuesto(p){
     <div class="paper-totals"><div class="box">
       <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
       ${descPct > 0 ? `
-        <div class="row" style="color:#16a34a"><span>Descuento pronto pago (${descPct}%)</span><b>-${money(subtotal * descPct / 100)}</b></div>
-        <div class="row"><span>Subtotal con descuento</span><b>${money(subtotalConDesc)}</b></div>
+      <div class="row" style="color:#16a34a"><span>Descuento pronto pago (${descPct}%)</span><b>-${money(subtotal * descPct / 100)}</b></div>
+      <div class="row"><span>Subtotal con descuento</span><b>${money(subtotalConDesc)}</b></div>
       ` : ''}
       ${ivaPct > 0 ? `<div class="row"><span>IVA (${ivaPct}%)</span><b>${money(iva)}</b></div>` : ''}
       <div class="row grand"><span>TOTAL</span><span>${money(total)}</span></div>
