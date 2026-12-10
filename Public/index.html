@@ -4947,7 +4947,9 @@ function renderFinCobrar(){
   const rows = [];
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-    const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*(1+ivaPct/100), 0);
+    const descPct = p.descuentoPct || 0;
+    const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
+    const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
     if (pend > 0){
@@ -4982,7 +4984,9 @@ function renderFinCobrar(){
 function registrarCobro(presId){
   const p = STATE.presupuestos.find(x=>x.id===presId); if (!p) return;
   const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-    const totalDoc = p.items.reduce((s,x)=>s+N(x.precioVentaTotal)*(1+ivaPct/100), 0);
+  const descPct = p.descuentoPct || 0;
+  const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
+  const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
   const cob = cobradoDocumento(presId);
   const pend = Math.max(0, totalDoc - cob);
   const impStr = prompt(`Importe del cobro para ${p.numero}\nTotal: ${money(totalDoc)}\nYa cobrado: ${money(cob)}\nPendiente: ${money(pend)}\n\nIngresá el importe del pago (puede ser parcial):`, pend.toFixed(2));
@@ -5164,7 +5168,9 @@ function renderFinanzas(){
   let porCobrar = 0;
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-    const t = p.items.reduce((a,x)=>a + N(x.precioVentaTotal)*(1+ivaPct/100), 0);
+    const descPct = p.descuentoPct || 0;
+    const subtotalBase = p.items.reduce((a,x)=>a + N(x.precioVentaTotal), 0);
+    const t = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
     const c = cobradoDocumento(p.id);
     porCobrar += Math.max(0, t - c);
   });
