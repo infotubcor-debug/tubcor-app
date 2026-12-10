@@ -3487,11 +3487,8 @@ function renderPaperPresupuesto(p){
   const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
   const items = p.items||[];
   const subtotal = items.reduce((s,x)=>s+N(x.precioVentaTotal),0);
-  const descPct = p.descuentoPct || 0;
-  const subtotalConDesc = subtotal * (1 - descPct/100);
-  const iva = subtotalConDesc * (ivaPct / 100);
-  const total = subtotalConDesc + iva;
-
+  const iva = subtotal * (ivaPct / 100);
+  const total = subtotal + iva;
   return `<div class="paper">
     <div class="paper-header">
       <div class="brand">
@@ -3507,26 +3504,19 @@ function renderPaperPresupuesto(p){
       <div class="meta">
         <div class="kicker">DOCUMENTO COMERCIAL</div>
         <div class="title">PRESUPUESTO</div>
-        <div class="num">N° ${p.numero}</div>
+        <div class="num">N° ${esc(p.numero)}</div>
         <div class="date">Fecha: ${formatoFecha(p.fecha)} · Validez: ${p.validezDias||10} días</div>
       </div>
     </div>
-
-    <div class="paper-section">DATOS DEL CLIENTE</div>
-    <div class="grid-2">
-      <div>
-        <div><div class="lbl">Razón Social</div><div class="val">${esc(p.clienteRazonSocial)}</div></div>
-        <div><div class="lbl">CUIT</div><div class="val">${esc(p.clienteCUIT)}</div></div>
-        <div><div class="lbl">Condición IVA</div><div class="val">${esc(p.clienteCondicionIVA||'—')}</div></div>
-      </div>
-      <div>
-        <div><div class="lbl">Domicilio</div><div class="val">${esc(p.clienteDomicilio||'—')}</div></div>
-        <div><div class="lbl">Localidad</div><div class="val">${esc(p.clienteLocalidad||'—')}</div></div>
-        <div><div class="lbl">Contacto</div><div class="val">${esc(p.clienteContacto||'—')} ${p.clienteTelefono?'· '+p.clienteTelefono:''}</div></div>
-      </div>
+    <div class="paper-client">
+      <div><div class="lbl">Cliente</div><div class="val">${esc(datosClienteActual(p).razonSocial||'—')}</div></div>
+      <div><div class="lbl">CUIT</div><div class="val">${esc(datosClienteActual(p).cuit||'—')}</div></div>
+      <div><div class="lbl">Condición IVA</div><div class="val">${esc(datosClienteActual(p).condicionIVA||'—')}</div></div>
+      <div><div class="lbl">Domicilio</div><div class="val">${esc(datosClienteActual(p).domicilio||'—')}</div></div>
+      <div><div class="lbl">Localidad</div><div class="val">${esc(datosClienteActual(p).localidad||'—')}</div></div>
+      <div><div class="lbl">Contacto</div><div class="val">${esc(contactoConTelefono(p))}</div></div>
     </div>
-
-    <div class="paper-section">DETALLE DE LA PROPUESTA</div>
+    <div class="paper-section">Detalle de la propuesta</div>
     <table class="paper-table">
       <thead><tr><th style="width:12%">Cantidad</th><th>Producto / Especificación</th><th style="width:18%">P. Unitario neto</th><th style="width:20%">Subtotal neto</th></tr></thead>
       <tbody>
@@ -3538,21 +3528,20 @@ function renderPaperPresupuesto(p){
         </tr>`).join('')}
       </tbody>
     </table>
-
     <div class="paper-totals"><div class="box">
-      <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
-      ${descPct > 0 ? `
-      <div class="row" style="color:#16a34a"><span>Descuento pronto pago (${descPct}%)</span><b>-${money(subtotal * descPct / 100)}</b></div>
-      <div class="row"><span>Subtotal con descuento</span><b>${money(subtotalConDesc)}</b></div>
-      ` : ''}
-      ${ivaPct > 0 ? `<div class="row"><span>IVA (${ivaPct}%)</span><b>${money(iva)}</b></div>` : ''}
-      <div class="row grand"><span>TOTAL</span><span>${money(total)}</span></div>
-    </div></div>
-
-    ${p.observacionesPresupuesto ? `
-    <div class="paper-section">OBSERVACIONES</div>
-    <div class="paper-obs">${esc(p.observacionesPresupuesto).replace(/\n/g, '<br/>')}</div>
-    ` : ''}
+      ${p.descuentoPct > 0 ? `
+        <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
+        <div class="row" style="color:#16a34a"><span>Descuento pronto pago (${p.descuentoPct}%)</span><b>-${money(subtotal * (p.descuentoPct||0) / 100)}</b></div>
+        <div class="row"><span>Subtotal con descuento</span><b>${money(subtotal * (1 - (p.descuentoPct||0)/100))}</b></div>
+        <div class="row"><span>IVA (${ivaPct}%)</span><b>${money(subtotal * (1 - (p.descuentoPct||0)/100) * (ivaPct/100))}</b></div>
+        <div class="row grand"><span>TOTAL</span><span>${money(subtotal * (1 - (p.descuentoPct||0)/100) * (1 + ivaPct/100))}</span></div>
+      ` : `
+        <div class="row"><span>Subtotal neto</span><b>${money(subtotal)}</b></div>
+        <div class="row"><span>IVA (${ivaPct}%)</span><b>${money(iva)}</b></div>
+        <div class="row grand"><span>TOTAL</span><span>${money(total)}</span></div>
+      `}
+    </div></div>${p.observacionesPresupuesto?`<div class="paper-obs"><b>OBSERVACIONES</b><br/>${esc(p.observacionesPresupuesto).replace(/\n/g,'<br/>')}</div>`:''}
+    <div class="paper-footer">www.tubcor.com.ar · Tel. 351 858 0005 · ventas@tubcor.com.ar</div>
   </div>`;
 }
 window.__ofVerArchivadas = false;
