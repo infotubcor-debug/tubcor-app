@@ -3252,6 +3252,18 @@ window.toggleMesPres = function(mes) {
   renderPresupuestos();
 };
 
+window.cambiarIvaPresupuesto = function() {
+  const sel = $('presIvaSelect');
+  if (!sel) return;
+  const p = STATE.presupuestos.find(x=>x.id===STATE.config.ultimoPresupuestoId);
+  if (!p) return;
+  p.ivaPct = parseFloat(sel.value);
+  if (typeof save === 'function') save(['presupuestos']);
+  if (typeof renderPreviewPresupuesto === 'function') renderPreviewPresupuesto();
+  if (typeof renderFinanzas === 'function') renderFinanzas();
+  if (typeof renderFinCobrar === 'function') renderFinCobrar();
+};
+
 function renderPresupuestos(){
   const todos = STATE.presupuestos.slice().reverse();
   const activos = todos.filter(p => !p.archivado);
