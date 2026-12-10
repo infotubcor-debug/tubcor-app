@@ -813,7 +813,7 @@ table tbody tr:hover{background:#f8fafc}
 </section>
 
 <section class="section" id="tab-finanzas">
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
     <div class="kpi"><div class="k-label">Saldo total en bancos</div><div class="k-value" id="finSaldoTotal">$0</div></div>
     <div class="kpi"><div class="k-label">eCheqs en cartera</div><div class="k-value" id="finEcheqCartera">$0</div></div>
     <div class="kpi"><div class="k-label">Cuentas por cobrar</div><div class="k-value" id="finPorCobrar">$0</div></div>
@@ -908,7 +908,8 @@ table tbody tr:hover{background:#f8fafc}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
       <div class="kpi"><div class="k-label">Total por cobrar</div><div class="k-value" id="cobTotal">$0</div></div>
       <div class="kpi"><div class="k-label">Vencido +30 días</div><div class="k-value" id="cobVencido" style="color:#b91c1c">$0</div></div>
-      <div class="kpi"><div class="k-label">Facturado último mes</div><div class="k-value" id="cobMes">$0</div></div>
+      <div class="kpi"><div class="k-label">FACTURADO MES (21%)</div><div class="k-value" id="cobMes21">$ 0,00</div></div>
+          <div class="kpi"><div class="k-label">NO FACTURADO MES (0%)</div><div class="k-value" id="cobMes0">$ 0,00</div></div>
       <div class="kpi"><div class="k-label">Documentos con saldo</div><div class="k-value" id="cobClientes">0</div></div>
     </div>
     <div class="card">
@@ -4942,7 +4943,7 @@ function renderFinEcheqs(){
 }
 function renderFinCobrar(){
   const hoy = new Date();
-  let total = 0, vencido = 0, facturadoMes = 0, count = 0;
+  let total = 0, vencido = 0, facturadoMes21 = 0, facturadoMes0 = 0, count = 0;
   const rows = [];
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
@@ -4960,11 +4961,15 @@ function renderFinCobrar(){
       rows.push({ p, totalDoc, cob, pend, dias });
     }
     const fdoc = new Date(p.fecha);
-    if (fdoc.getMonth() === hoy.getMonth() && fdoc.getFullYear() === hoy.getFullYear()) facturadoMes += totalDoc;
+    if (fdoc.getMonth() === hoy.getMonth() && fdoc.getFullYear() === hoy.getFullYear()) {
+        if (ivaPct === 21) facturadoMes21 += totalDoc;
+        else facturadoMes0 += totalDoc;
+      }
   });
   $('cobTotal').textContent = money(total);
   $('cobVencido').textContent = money(vencido);
-  $('cobMes').textContent = money(facturadoMes);
+  if ($('cobMes21')) $('cobMes21').textContent = money(facturadoMes21);
+       if ($('cobMes0')) $('cobMes0').textContent = money(facturadoMes0);
   $('cobClientes').textContent = count;
   const tb = $('cobLista');
   tb.innerHTML = rows.length ? rows.map(r=>`<tr>
