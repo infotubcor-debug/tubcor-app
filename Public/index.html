@@ -405,8 +405,7 @@ table tbody tr:hover{background:#f8fafc}
         <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px;">
             <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; width:100%; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%;">
                 <button class="btn btn-secondary" onclick="agregarItemPendiente()"><i class="fa-solid fa-plus"></i> Agregar a la lista</button>
-                <button class="btn btn-secondary" onclick="guardarRecetaDesdeForm('fajas')" title="Guardar receta de fajas"><i class="fa-solid fa-bookmark"></i> Fajas</button>
-                <button class="btn btn-secondary" onclick="guardarRecetaDesdeForm('tubo')" title="Guardar receta de tubo"><i class="fa-solid fa-bookmark"></i> Tubo</button>
+                <button class="btn btn-secondary" onclick="guardarTuboEnCatalogoDirecto()" title="Guardar tubo directamente en el Catálogo sin generar presupuesto"><i class="fa-solid fa-book"></i> Guardar en Catálogo</button>
                 <button class="btn btn-primary" onclick="generarPresupuesto()"><i class="fa-solid fa-file-invoice"></i> Generar presupuesto</button>
             </div>
             <div style="text-align: right; width: 100%; display: flex; justify-content: flex-end; width: 100%;">
@@ -3029,6 +3028,93 @@ function cargarSelectoresClientes(){
 }
 
 /* ========== Pendientes / Presupuestos / OF ========== */
+function guardarTuboEnCatalogoDirecto(){
+  const r = STATE.resultados;
+  if (!r || !r.pesoUnitKg) return toast('Revisá los datos del tubo antes de guardar', 'err');
+
+  const pesoReal = Math.round(r.pesoUnitG);
+  const codigoBase = r.diam + '-' + r.long + '-' + pesoReal;
+
+  const fabPrincNuevo = $('ingPrincFab') ? $('ingPrincFab').value : '';
+  const fabTapaNuevo = $('ingTapaFab') ? $('ingTapaFab').value : '';
+  const rellenosNuevos = (function(){
+    const arr = [];
+    const c1 = Math.max(0, parseInt($('ingRellCant').value)||0);
+    if (c1 > 0) arr.push({ cant: c1, ancho: N($('ingRellAncho').value), gramaje: N($('ingRellGram').value), fab: $('ingRellFab') ? $('ingRellFab').value : '' });
+    for (let i = 2; i <= 4; i++) {
+      const cEl = $('ingRell'+i+'Cant');
+      if (!cEl) continue;
+      const cc = Math.max(0, parseInt(cEl.value)||0);
+      if (cc > 0) arr.push({ cant: cc, ancho: N($('ingRell'+i+'Ancho').value), gramaje: N($('ingRell'+i+'Gram').value), fab: $('ingRell'+i+'Fab') ? $('ingRell'+i+'Fab').value : '' });
+    }
+    return arr;
+  })();
+
+  function mismosRellenos(a, b){
+    a = a || []; b = b || [];
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++){
+      if (N(a[i].cant) !== N(b[i].cant)) return false;
+      if (N(a[i].ancho) !== N(b[i].ancho)) return false;
+      if (N(a[i].gramaje) !== N(b[i].gramaje)) return false;
+      if ((a[i].fab||'') !== (b[i].fab||'')) return false;
+    }
+    return true;
+  }
+
+  STATE.catalogo = STATE.catalogo || [];
+  let existing = STATE.catalogo.find(c =>
+    c.diametro === r.diam &&
+    c.longitud === r.long &&
+    c.anchoPrinc === N($('ingPrincAncho').value) &&
+    c.gramajePrinc === N($('ingPrincGram').value) &&
+    (c.fabPrinc||'') === fabPrincNuevo &&
+    (c.fabTapa||'') === fabTapaNuevo &&
+    mismosRellenos(c.rellenos, rellenosNuevos)
+  );
+
+  const precioUnit = (r.precioUnitSinIva && r.precioUnitSinIva > 0) ? Math.round(r.precioUnitSinIva * 100) / 100 : 0;
+  const coefVal = (r.coefAplicado && r.coefAplicado > 0) ? r.coefAplicado : 0;
+
+  if (existing) {
+    existing.codigo = codigoBase;
+    existing.espesor = r.espesor;
+    existing.pesoTeoricoG = pesoReal;
+    existing.pesoRealG = pesoReal;
+    if (precioUnit > 0) existing.precioListaUnit = precioUnit;
+    if (coefVal > 0) existing.coefLista = coefVal;
+    if ($('ingPrincColor') && $('ingPrincColor').value) existing.colorPrinc = $('ingPrincColor').value;
+    if ($('ingTapaColor') && $('ingTapaColor').value) existing.colorTapa = $('ingTapaColor').value;
+    save(['catalogo']);
+    if (typeof renderCatalogo === 'function') renderCatalogo();
+    toast('Tubo actualizado en el Catálogo: ' + codigoBase, 'ok');
+  } else {
+    STATE.catalogo.push({
+      id: uid('cat'),
+      codigo: codigoBase,
+      diametro: r.diam,
+      longitud: r.long,
+      espesor: r.espesor,
+      pesoTeoricoG: pesoReal,
+      pesoRealG: pesoReal,
+      anchoPrinc: N($('ingPrincAncho').value),
+      gramajePrinc: N($('ingPrincGram').value),
+      fabPrinc: fabPrincNuevo,
+      colorPrinc: $('ingPrincColor') ? $('ingPrincColor').value : '',
+      rellenos: rellenosNuevos,
+      anchoTapa: N($('ingTapaAncho').value),
+      gramajeTapa: N($('ingTapaGram').value),
+      fabTapa: fabTapaNuevo,
+      colorTapa: $('ingTapaColor') ? $('ingTapaColor').value : '',
+      precioListaUnit: precioUnit,
+      coefLista: coefVal
+    });
+    save(['catalogo']);
+    if (typeof renderCatalogo === 'function') renderCatalogo();
+    toast('Tubo guardado en el Catálogo: ' + codigoBase, 'ok');
+  }
+}
+
 function agregarItemPendiente(){
   const cliId = $('ingCliente').value;
   if (!cliId) return toast('Seleccioná un cliente primero','err');
