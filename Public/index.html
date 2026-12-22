@@ -402,10 +402,12 @@ table tbody tr:hover{background:#f8fafc}
             <button class="btn btn-primary btn-sm" onclick="aplicarCoefLogistico()" style="font-size:10px; padding:4px 8px;"><i class="fa-solid fa-arrow-right"></i> Aplicar Coef</button>
           </div>
         </div> 
+        <div id="stockPendientesBox" style="margin-top:8px"></div>
         <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px;">
             <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; width:100%; display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%;">
                 <button class="btn btn-secondary" onclick="agregarItemPendiente()"><i class="fa-solid fa-plus"></i> Agregar a la lista</button>
                 <button class="btn btn-secondary" onclick="guardarTuboEnCatalogoDirecto()" title="Guardar tubo directamente en el Catálogo sin generar presupuesto"><i class="fa-solid fa-book"></i> Guardar en Catálogo</button>
+                <button class="btn btn-secondary" onclick="agregarItemStock()" title="Agregar tubo al borrador de OF para Stock"><i class="fa-solid fa-boxes-stacked"></i> Agregar a Stock</button>
                 <button class="btn btn-primary" onclick="generarPresupuesto()"><i class="fa-solid fa-file-invoice"></i> Generar presupuesto</button>
             </div>
             <div style="text-align: right; width: 100%; display: flex; justify-content: flex-end; width: 100%;">
@@ -744,6 +746,7 @@ table tbody tr:hover{background:#f8fafc}
       <div class="flex items-center justify-between mb-2 gap-2">
         <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-list-check" style="color:#16a34a"></i> Órdenes de fabricación</div>
         <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn btn-primary btn-sm" onclick="generarOFStock()" title="Generar OF de Stock con los tubos del borrador" style="font-size:10px;padding:3px 8px"><i class="fa-solid fa-boxes-stacked"></i> + Stock</button>
           <button class="btn btn-secondary btn-sm" id="btnVerArchivadas" onclick="toggleVerArchivadas()" style="font-size:10px;padding:3px 8px"><i class="fa-solid fa-folder"></i> Arch</button>
           <span class="badge badge-gray" id="ofCount">0</span>
         </div>
@@ -760,6 +763,7 @@ table tbody tr:hover{background:#f8fafc}
         <div class="flex justify-end gap-2 mb-2">
           <button class="btn btn-secondary btn-sm" id="btnArchivarOF" onclick="toggleArchivarOF()"><i class="fa-solid fa-folder"></i> <span id="btnArchivarOFTexto">Archivar</span></button>
           <button class="btn btn-secondary btn-sm" onclick="editarObsOF()"><i class="fa-solid fa-pen"></i> Observaciones</button>
+          <button class="btn btn-secondary btn-sm" id="btnConvertirStockOF" style="display:none" onclick="asignarClienteAStockOF()" title="Convertir OF de Stock en Presupuesto/Venta asignando cliente"><i class="fa-solid fa-user-check"></i> Asignar a Cliente</button>
           <button class="btn btn-primary btn-sm" onclick="descargarOrdenPDF()"><i class="fa-solid fa-file-pdf"></i> Descargar PDF</button>
         </div>
         <div id="ofPaper" style="background:#e2e8f0;padding:14px;border-radius:8px"></div>
@@ -1127,7 +1131,7 @@ const LS = {
   obligaciones:'obligaciones', empleados:'empleados', recibos:'recibos',
   pagosEmpleado:'pagosEmpleado', horasExtras:'horasExtras', archivosEmpleado:'archivosEmpleado',
   catalogo:'catalogo', config:'config'
-};
+, pendientesStock: []};
 
 let STATE = {
   clientes:[], presupuestos:[], pendientes:[], pesajes:[], produccion:[],
@@ -3361,8 +3365,8 @@ window.cambiarIvaPresupuesto = function() {
 
 function renderPresupuestos(){
   const todos = STATE.presupuestos.slice().reverse();
-  const activos = todos.filter(p => !p.archivado);
-  const archivados = todos.filter(p => p.archivado);
+  const activos = todos.filter(p => !p.archivado && !p.esStock);
+  const archivados = todos.filter(p => p.archivado && !p.esStock);
   const verArch = !!window.__presVerArchivados;
   const list = verArch ? archivados : activos;
   const btn = $('btnVerArchivados');
@@ -3711,7 +3715,7 @@ function renderOF(){
               <div style="display:flex;gap:8px;align-items:flex-start">
                 <input type="checkbox" onclick="event.stopPropagation();toggleOFSeleccion('${p.id}')" ${window.ofEstaSeleccionada(p.id)?'checked':''} style="width:16px;height:16px;margin-top:2px;cursor:pointer;flex-shrink:0"/>
                 <div>
-                  <div style="font-weight:700;font-size:12.5px">${esc(p.ordenNumero)} ${p.ofArchivada?'<span class="badge badge-amber" style="font-size:9px">Arch</span>':''}</div>
+                  <div style="font-weight:700;font-size:12.5px">${esc(p.ordenNumero)} ${p.esStock?'<span class="badge badge-amber" style="font-size:9px">STOCK</span> ':''}${p.ofArchivada?'<span class="badge badge-amber" style="font-size:9px">Arch</span>':''}</div>
                   <div style="font-size:10.5px;color:#64748b">${esc(p.numero)} · ${esc(p.clienteRazonSocial)}</div>
                 </div>
               </div>
@@ -3986,6 +3990,9 @@ window.renderTotalesMesOF = function(){
 };
 
 function renderPreviewOF(){
+  const _pStockCheck = (STATE.presupuestos || []).find(x => x.id === STATE.config.ultimoPresupuestoId);
+  const _btnConvStock = $('btnConvertirStockOF');
+  if (_btnConvStock) _btnConvStock.style.display = (_pStockCheck && _pStockCheck.esStock) ? 'inline-flex' : 'none';
   const p = STATE.presupuestos.find(x=>x.id===STATE.config.ultimoPresupuestoId);
   if (!p){ $('ofVacio').style.display='block'; $('ofPreview').style.display='none'; return; }
   $('ofVacio').style.display='none';
@@ -4750,7 +4757,7 @@ function renderProduccion(){
   const sel = $('prOF'); if (!sel) return;
   const cur = sel.value;
   sel.innerHTML = '<option value="">— Seleccionar OF —</option>' +
-    STATE.presupuestos.filter(p => !p.archivado).slice().reverse().map(p=>`<option value="${p.id}">${esc(p.ordenNumero)} · ${esc(p.clienteRazonSocial)}</option>`).join('');
+    STATE.presupuestos.filter(p => !p.archivado || (p.esStock && !p.ofArchivada)).slice().reverse().map(p=>`<option value="${p.id}">${esc(p.ordenNumero)} · ${esc(p.clienteRazonSocial)}</option>`).join('');
   if (cur && STATE.presupuestos.some(p=>p.id===cur)) sel.value = cur;
   const mes = today().slice(0,7);
   const mesProd = STATE.produccion.filter(p=>(p.fecha||'').slice(0,7)===mes);
@@ -6732,6 +6739,186 @@ document.addEventListener("click", function(e){
   if (btn) { setTimeout(function(){ if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes(); }, 30); }
 });
 // ===== FIN MÓDULO COMPROBANTES =====
+
+// ===== MÓDULO OF STOCK =====
+window.renderStockPendientes = function(){
+  var box = $('stockPendientesBox');
+  if (!box) return;
+  var arr = STATE.pendientesStock || [];
+  if (!arr.length) { box.innerHTML = ''; return; }
+  var itemsHtml = arr.map(function(it, idx){
+    var cant = N(it.cantidad) || 0;
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;">' +
+      '<span><b>Ø' + it.diametro + ' x ' + it.longitud + ' mm</b> · ' + cant.toLocaleString('es-AR') + ' u. · ' + etiquetaPaquete(it.tipoPaquete) + '</span>' +
+      '<button class="btn btn-danger btn-sm" onclick="eliminarItemStock(' + idx + ')" style="padding:2px 6px;font-size:10px;"><i class="fa-solid fa-trash"></i></button>' +
+    '</div>';
+  }).join('');
+  box.innerHTML = '<div class="card" style="padding:8px;background:#fffbeb;border:1px solid #fde68a;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+      '<div style="font-size:11px;font-weight:800;color:#92400e;"><i class="fa-solid fa-boxes-stacked"></i> Borrador OF Stock (' + arr.length + ' ítems)</div>' +
+      '<div style="display:flex;gap:6px;">' +
+        '<button class="btn btn-secondary btn-sm" onclick="vaciarStockPendientes()" style="font-size:10px;padding:2px 8px;">Vaciar</button>' +
+        '<button class="btn btn-primary btn-sm" onclick="generarOFStock()" style="font-size:10px;padding:2px 8px;"><i class="fa-solid fa-clipboard-list"></i> Generar OF Stock</button>' +
+      '</div>' +
+    '</div>' +
+    itemsHtml +
+  '</div>';
+};
+window.eliminarItemStock = function(idx){
+  STATE.pendientesStock = STATE.pendientesStock || [];
+  STATE.pendientesStock.splice(idx, 1);
+  save(['pendientesStock']);
+  window.renderStockPendientes();
+};
+window.vaciarStockPendientes = function(){
+  if (!confirm('¿Vaciar el borrador de OF Stock?')) return;
+  STATE.pendientesStock = [];
+  save(['pendientesStock']);
+  window.renderStockPendientes();
+};
+window.agregarItemStock = function(){
+  const r = STATE.resultados;
+  if (!r || !r.pesoUnitKg) return toast('Revisá los datos del tubo','err');
+  const pesoReal = Math.round(r.pesoUnitG);
+  const codigoBase = r.diam + '-' + r.long + '-' + pesoReal;
+  const fabPrincNuevo = $('ingPrincFab') ? $('ingPrincFab').value : '';
+  const fabTapaNuevo = $('ingTapaFab') ? $('ingTapaFab').value : '';
+  const rellenosNuevos = (function(){
+    const arr = [];
+    const c1 = Math.max(0, parseInt($('ingRellCant').value)||0);
+    if (c1 > 0) arr.push({ cant: c1, ancho: N($('ingRellAncho').value), gramaje: N($('ingRellGram').value), fab: $('ingRellFab') ? $('ingRellFab').value : '' });
+    for (let i = 2; i <= 4; i++) {
+      const cEl = $('ingRell'+i+'Cant');
+      if (!cEl) continue;
+      const cc = Math.max(0, parseInt(cEl.value)||0);
+      if (cc > 0) arr.push({ cant: cc, ancho: N($('ingRell'+i+'Ancho').value), gramaje: N($('ingRell'+i+'Gram').value), fab: $('ingRell'+i+'Fab') ? $('ingRell'+i+'Fab').value : '' });
+    }
+    return arr;
+  })();
+  const item = {
+    itemId: uid('it'),
+    codigo: codigoBase,
+    fabPrinc: fabPrincNuevo,
+    fabRell: $('ingRellFab') ? $('ingRellFab').value : '',
+    fabTapa: fabTapaNuevo,
+    clienteId: '', clienteRazonSocial: 'STOCK INTERNO',
+    clienteCUIT: '', clienteCondicionIVA: '', clienteDomicilio: '', clienteLocalidad: '', clienteContacto: '', clienteTelefono: '', clienteEmail: '', condicionPago: '',
+    diametro: r.diam, longitud: r.long, cantidad: r.cant,
+    espesor: r.espesor, tipoPaquete: $('ingPaquete').value || '1',
+    anchoPrinc: N($('ingPrincAncho').value), gramajePrinc: N($('ingPrincGram').value), colorPrinc: $('ingPrincColor') ? $('ingPrincColor').value : '',
+    cantRelleno: Math.max(0, parseInt($('ingRellCant').value)||0),
+    anchoRell: N($('ingRellAncho').value), gramajeRell: N($('ingRellGram').value),
+    rellenos: rellenosNuevos,
+    anchoTapa: N($('ingTapaAncho').value), gramajeTapa: N($('ingTapaGram').value), colorTapa: $('ingTapaColor') ? $('ingTapaColor').value : '',
+    pesoUnitG: r.pesoUnitG, pesoUnitKg: r.pesoUnitKg, pesoLoteKg: r.pesoLoteKg,
+    papelKg: r.papelTotalG/1000, adhSecoKg: r.adhSecoG/1000, pastaTotalKg: r.pastaTotalG/1000,
+    kgPrinc: r.gPrinc, kgRell: r.gRell, kgTapa: r.gTapa,
+    costoVariableTotal: r.costoVariableTotal, costoVariableUnit: r.costoVariableUnit,
+    gfProrateado: r.gfProrateado, gfUnit: r.gfUnit, costoTotalUnit: r.costoTotalUnit,
+    precioVentaTotal: r.precioTotalSinIva || 0, precioVentaUnitario: r.precioUnitSinIva || 0, precioVentaKg: r.precioKg || 0,
+    margen: r.margen, requiereCNC: r.requiereCNC,
+    segmento: r.segmento || 'liviano', modoSegmento: r.modoSegmento || 'margen',
+    coefAplicado: r.coefAplicado || 0, margenReal: r.margenReal || 0
+  };
+  STATE.pendientesStock = STATE.pendientesStock || [];
+  STATE.pendientesStock.push(item);
+  save(['pendientesStock']);
+  window.renderStockPendientes();
+  toast('Tubo agregado al borrador de OF Stock', 'ok');
+};
+window.generarOFStock = function(){
+  STATE.pendientesStock = STATE.pendientesStock || [];
+  if (!STATE.pendientesStock.length) {
+    return toast('No hay tubos en el borrador de Stock. Cargalos en Ingeniería con "Agregar a Stock".', 'err');
+  }
+  const anio = new Date().getFullYear();
+  const usadosOF = (STATE.presupuestos||[]).map(p => Number((p.ordenNumero||'').match(/(d+)$/)?.[1]||0));
+  const usadosStock = (STATE.presupuestos||[]).map(p => Number((p.numero||'').match(/^STOCK-d+-(d+)$/)?.[1]||0));
+  const numOF = 'OF-' + anio + '-' + String(Math.max(0, ...usadosOF) + 1).padStart(4, '0');
+  const numStock = 'STOCK-' + anio + '-' + String(Math.max(0, ...usadosStock) + 1).padStart(4, '0');
+  const ofStock = {
+    id: uid('pres'),
+    numero: numStock,
+    ordenNumero: numOF,
+    fecha: today(),
+    validezDias: 0,
+    estado: 'Stock',
+    esStock: true,
+    archivado: true,
+    ofArchivada: false,
+    ivaPct: 0,
+    descuentoPct: 0,
+    clienteId: '', clienteRazonSocial: 'STOCK INTERNO',
+    clienteCUIT: '', clienteCondicionIVA: '', clienteDomicilio: '', clienteLocalidad: '', clienteContacto: '', clienteTelefono: '', clienteEmail: '', condicionPago: '',
+    items: JSON.parse(JSON.stringify(STATE.pendientesStock)),
+    observacionesPresupuesto: 'Orden de fabricación para stock interno',
+    observacionesOF: '',
+    creado: new Date().toISOString(),
+    notasPrivadas: 'OF de Stock'
+  };
+  STATE.presupuestos.push(ofStock);
+  STATE.pendientesStock = [];
+  STATE.config.ultimoPresupuestoId = ofStock.id;
+  save(['presupuestos', 'pendientesStock', 'config']);
+  window.renderStockPendientes();
+  if (typeof renderOF === 'function') renderOF();
+  if (typeof renderPresupuestos === 'function') renderPresupuestos();
+  if (typeof renderTotalesMesOF === 'function') renderTotalesMesOF();
+  if (typeof renderProduccion === 'function') renderProduccion();
+  if (typeof switchTab === 'function') switchTab('of');
+  toast('OF de Stock generada: ' + numOF, 'ok');
+};
+window.asignarClienteAStockOF = function(){
+  const p = (STATE.presupuestos||[]).find(x => x.id === STATE.config.ultimoPresupuestoId);
+  if (!p || !p.esStock) return toast('La OF seleccionada no es de Stock', 'err');
+  if (!STATE.clientes || !STATE.clientes.length) return toast('No hay clientes cargados', 'err');
+  const listado = STATE.clientes.map((c, i) => (i+1) + '. ' + c.razonSocial + (c.cuit ? ' (' + c.cuit + ')' : '')).join('\n');
+  const resp = prompt('¿A qué cliente corresponde esta OF de Stock?\n\n' + listado + '\n\nIngresá el número:', '1');
+  if (resp === null) return;
+  const idx = Number(resp) - 1;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= STATE.clientes.length) return toast('Número inválido', 'err');
+  const cli = STATE.clientes[idx];
+  if (!confirm('Convertir ' + p.ordenNumero + ' en Presupuesto/Venta para ' + cli.razonSocial + '?')) return;
+  const anio = new Date().getFullYear();
+  const usadosPres = (STATE.presupuestos||[]).map(x => Number((x.numero||'').match(/^PRES-d+-(d+)$/)?.[1]||0));
+  const numPres = 'PRES-' + anio + '-' + String(Math.max(0, ...usadosPres) + 1).padStart(4, '0');
+  p.numero = numPres;
+  p.esStock = false;
+  p.archivado = false;
+  p.estado = 'Generado';
+  p.ivaPct = 21;
+  p.clienteId = cli.id;
+  p.clienteRazonSocial = cli.razonSocial;
+  p.clienteCUIT = cli.cuit || '';
+  p.clienteCondicionIVA = cli.condicionIVA || '';
+  p.clienteDomicilio = cli.domicilio || '';
+  p.clienteLocalidad = cli.localidad || '';
+  p.clienteContacto = cli.contacto || '';
+  p.clienteTelefono = cli.telefono || '';
+  p.clienteEmail = cli.email || '';
+  p.condicionPago = cli.condicionPago || '';
+  p.observacionesPresupuesto = 'Convertido desde OF de Stock ' + p.ordenNumero;
+  p.items.forEach(function(it){
+    it.clienteId = cli.id;
+    it.clienteRazonSocial = cli.razonSocial;
+    it.clienteCUIT = cli.cuit || '';
+    it.clienteCondicionIVA = cli.condicionIVA || '';
+    it.clienteDomicilio = cli.domicilio || '';
+    it.clienteLocalidad = cli.localidad || '';
+    it.clienteContacto = cli.contacto || '';
+    it.clienteTelefono = cli.telefono || '';
+    it.clienteEmail = cli.email || '';
+    it.condicionPago = cli.condicionPago || '';
+  });
+  save(['presupuestos']);
+  if (typeof renderOF === 'function') renderOF();
+  if (typeof renderPresupuestos === 'function') renderPresupuestos();
+  if (typeof renderFinCobrar === 'function') renderFinCobrar();
+  if (typeof renderFinanzas === 'function') renderFinanzas();
+  if (typeof renderProduccion === 'function') renderProduccion();
+  toast('OF convertida en ' + numPres + ' para ' + cli.razonSocial, 'ok');
+};
+// ===== FIN MÓDULO OF STOCK =====
 </script>
 <script src="tubcor-extension.js">
 
