@@ -1131,7 +1131,7 @@ const LS = {
   obligaciones:'obligaciones', empleados:'empleados', recibos:'recibos',
   pagosEmpleado:'pagosEmpleado', horasExtras:'horasExtras', archivosEmpleado:'archivosEmpleado',
   catalogo:'catalogo', config:'config'
-, pendientesStock: []};
+, pendientesStock: 'pendientesStock'};
 
 let STATE = {
   clientes:[], presupuestos:[], pendientes:[], pesajes:[], produccion:[],
@@ -1184,6 +1184,7 @@ async function load(){
   const data = await r.json();
   Object.keys(LS).forEach(k => {
     STATE[k] = data.state[k] !== undefined ? data.state[k] : (Array.isArray(STATE[k]) ? [] : {});
+  if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
   });
   CURRENT_VERSION = data.version;
   if ($('logFleteInput')) $('logFleteInput').value = STATE.config.fletePalletBsAs || 230000;
@@ -6744,7 +6745,7 @@ document.addEventListener("click", function(e){
 window.renderStockPendientes = function(){
   var box = $('stockPendientesBox');
   if (!box) return;
-  var arr = STATE.pendientesStock || [];
+  var arr = Array.isArray(STATE.pendientesStock) ? STATE.pendientesStock : [];
   if (!arr.length) { box.innerHTML = ''; return; }
   var itemsHtml = arr.map(function(it, idx){
     var cant = N(it.cantidad) || 0;
@@ -6765,7 +6766,7 @@ window.renderStockPendientes = function(){
   '</div>';
 };
 window.eliminarItemStock = function(idx){
-  STATE.pendientesStock = STATE.pendientesStock || [];
+  if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
   STATE.pendientesStock.splice(idx, 1);
   save(['pendientesStock']);
   window.renderStockPendientes();
@@ -6820,7 +6821,7 @@ window.agregarItemStock = function(){
     segmento: r.segmento || 'liviano', modoSegmento: r.modoSegmento || 'margen',
     coefAplicado: r.coefAplicado || 0, margenReal: r.margenReal || 0
   };
-  STATE.pendientesStock = STATE.pendientesStock || [];
+  if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
   STATE.pendientesStock.push(item);
   save(['pendientesStock']);
   window.renderStockPendientes();
