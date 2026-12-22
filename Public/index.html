@@ -6363,8 +6363,7 @@ window.abrirPresupuestoDesdeCliente = function(id){
 };
 
 document.addEventListener('DOMContentLoaded', iniciarAuth);
-</script>
-<script src="tubcor-extension.js">
+
 // ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) =====
 window._getUnidadesPres = function(p){
   return (p && p.items ? p.items : []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
@@ -6630,12 +6629,15 @@ window.renderFinComprobantes = function(){
     var c2 = $("finComprobantesLista");
     if (c2) c2.innerHTML = '<div style="color:red;padding:10px;">Error al cargar comprobantes: ' + err.message + '</div>';
   }
-};;
+};
 document.addEventListener("click", function(e){
   var btn = e.target && e.target.closest ? e.target.closest('#finSubTabs button[data-fintab="comprobantes"]') : null;
   if (btn) { setTimeout(function(){ if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes(); }, 30); }
 });
 // ===== FIN MÓDULO COMPROBANTES =====
+</script>
+<script src="tubcor-extension.js">
+
 </script>
 </body>
 </html>
