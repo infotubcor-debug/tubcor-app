@@ -825,7 +825,7 @@ table tbody tr:hover{background:#f8fafc}
     <button class="tab" data-fintab="cobrar"><i class="fa-solid fa-hand-holding-dollar"></i> Por cobrar</button>
     <button class="tab" data-fintab="pagar"><i class="fa-solid fa-file-invoice"></i> Por pagar</button>
     <button class="tab" data-fintab="conciliacion"><i class="fa-solid fa-scale-balanced"></i> Conciliación</button>
-    <button class="tab" data-fintab="comprobantes"><i class="fa-solid fa-file-invoice"></i> Comprobantes</button>
+    <button class="tab" data-fintab="comprobantes" onclick="setTimeout(function(){ if(window.renderFinComprobantes) window.renderFinComprobantes(); }, 50)"><i class="fa-solid fa-file-invoice"></i> Comprobantes</button>
   </div>
 
   <div class="fin-sub" id="finsub-comprobantes">
@@ -4987,7 +4987,7 @@ function renderFinCobrar(){
   const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
-    if (pend > 0){
+    if (pend > 0.10){
       const fd = new Date(p.fecha);
       const dias = Math.ceil((hoy - fd) / 86400000);
       total += pend;
@@ -5282,6 +5282,8 @@ function renderFinanzas(){
   const elI = $('finIng'); if (elI) elI.textContent = money(ing);
   const elE = $('finEgr'); if (elE) elE.textContent = money(egr);
   const elN = $('finNeto'); if (elN) elN.textContent = money(ing - egr);
+
+  if (typeof window.renderFinComprobantes === "function") { try { window.renderFinComprobantes(); } catch(e){ console.error("Error renderFinComprobantes:", e); } }
 }
 document.addEventListener('click', (e)=>{
   const b = e.target.closest('[data-fintab]');
@@ -6593,36 +6595,42 @@ window.eliminarFacturaComprobante = function(presId, facId){
   if (typeof renderFinanzas === "function") renderFinanzas();
 };
 window.renderFinComprobantes = function(){
-  var cont = $("finComprobantesLista");
-  if (!cont) return;
-  var list = (STATE.presupuestos || []).filter(function(p){ return !p.archivado; });
-  if (!list.length) { cont.innerHTML = '<div class="empty">Sin presupuestos activos.</div>'; return; }
-  var rowsHtml = list.map(function(p){
-    var cantPres = window._getUnidadesPres(p);
-    var rems = p.remitos || [];
-    var cantRem = rems.reduce(function(s,r){ return s + (N(r.cantidad) || 0); }, 0);
-    var facs = p.facturas || [];
-    var cantFac = window._getUnidadesFacturadas(p);
-    var impFac = window._getImporteFacturado(p);
-    var estado = "";
-    var badgeCls = "badge-gray";
-    if (facs.length && cantFac >= cantPres - 1) { estado = "Facturado completo"; badgeCls = "badge-green"; }
-    else if (facs.length) { estado = "Facturado parcial (" + cantFac.toLocaleString("es-AR") + "/" + cantPres.toLocaleString("es-AR") + " u.)"; badgeCls = "badge-amber"; }
-    else if (rems.length) { estado = "Con remito, sin factura"; badgeCls = "badge-blue"; }
-    else { estado = "Venta interna (sin factura ni remito)"; }
-    return '<tr>' +
-      '<td><b>' + esc(p.numero) + '</b><br/><span style="font-size:10px;color:#64748b">' + esc(p.ordenNumero || "") + '</span></td>' +
-      '<td>' + esc(p.clienteRazonSocial) + '</td>' +
-      '<td>' + esc(p.fecha) + '</td>' +
-      '<td class="num">' + cantPres.toLocaleString("es-AR") + '</td>' +
-      '<td class="num">' + cantRem.toLocaleString("es-AR") + ' (' + rems.length + ' rem.)</td>' +
-      '<td class="num">' + (cantFac ? cantFac.toLocaleString("es-AR") + ' u.<br/><span style="font-size:10px;color:#64748b">' + money(impFac) + '</span>' : '—') + '</td>' +
-      '<td><span class="badge ' + badgeCls + '">' + esc(estado) + '</span></td>' +
-      '<td><button class="btn btn-primary btn-sm" onclick="abrirModalComprobantes(\'' + p.id + '\')"><i class="fa-solid fa-file-invoice"></i> Cargar / Ver</button></td>' +
-    '</tr>';
-  }).join("");
-  cont.innerHTML = '<table class="paper-table"><thead><tr><th>Documento / OF</th><th>Cliente</th><th>Fecha</th><th class="num">Presup.</th><th class="num">Remitido</th><th class="num">Facturado</th><th>Estado</th><th>Acción</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
-};
+  try {
+    var cont = $("finComprobantesLista");
+    if (!cont) return;
+    var list = (STATE.presupuestos || []).filter(function(p){ return !p.archivado; });
+    if (!list.length) { cont.innerHTML = '<div class="empty">Sin presupuestos activos.</div>'; return; }
+    var rowsHtml = list.map(function(p){
+      var cantPres = window._getUnidadesPres(p);
+      var rems = p.remitos || [];
+      var cantRem = rems.reduce(function(s,r){ return s + (N(r.cantidad) || 0); }, 0);
+      var facs = p.facturas || [];
+      var cantFac = window._getUnidadesFacturadas(p);
+      var impFac = window._getImporteFacturado(p);
+      var estado = "";
+      var badgeCls = "badge-gray";
+      if (facs.length && cantFac >= cantPres - 1) { estado = "Facturado completo"; badgeCls = "badge-green"; }
+      else if (facs.length) { estado = "Facturado parcial (" + cantFac.toLocaleString("es-AR") + "/" + cantPres.toLocaleString("es-AR") + " u.)"; badgeCls = "badge-amber"; }
+      else if (rems.length) { estado = "Con remito, sin factura"; badgeCls = "badge-blue"; }
+      else { estado = "Venta interna (sin factura ni remito)"; }
+      return '<tr>' +
+        '<td><b>' + esc(p.numero) + '</b><br/><span style="font-size:10px;color:#64748b">' + esc(p.ordenNumero || "") + '</span></td>' +
+        '<td>' + esc(p.clienteRazonSocial) + '</td>' +
+        '<td>' + esc(p.fecha) + '</td>' +
+        '<td class="num">' + cantPres.toLocaleString("es-AR") + '</td>' +
+        '<td class="num">' + cantRem.toLocaleString("es-AR") + ' (' + rems.length + ' rem.)</td>' +
+        '<td class="num">' + (cantFac ? cantFac.toLocaleString("es-AR") + ' u.<br/><span style="font-size:10px;color:#64748b">' + money(impFac) + '</span>' : '—') + '</td>' +
+        '<td><span class="badge ' + badgeCls + '">' + esc(estado) + '</span></td>' +
+        '<td><button class="btn btn-primary btn-sm" onclick="abrirModalComprobantes(\'' + p.id + '\')"><i class="fa-solid fa-file-invoice"></i> Cargar / Ver</button></td>' +
+      '</tr>';
+    }).join("");
+    cont.innerHTML = '<table class="paper-table"><thead><tr><th>Documento / OF</th><th>Cliente</th><th>Fecha</th><th class="num">Presup.</th><th class="num">Remitido</th><th class="num">Facturado</th><th>Estado</th><th>Acción</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+  } catch(err) {
+    console.error("Error renderFinComprobantes:", err);
+    var c2 = $("finComprobantesLista");
+    if (c2) c2.innerHTML = '<div style="color:red;padding:10px;">Error al cargar comprobantes: ' + err.message + '</div>';
+  }
+};;
 document.addEventListener("click", function(e){
   var btn = e.target && e.target.closest ? e.target.closest('#finSubTabs button[data-fintab="comprobantes"]') : null;
   if (btn) { setTimeout(function(){ if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes(); }, 30); }
