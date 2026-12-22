@@ -6898,7 +6898,7 @@ window.asignarClienteAStockOF = function(){
   p.clienteTelefono = cli.telefono || '';
   p.clienteEmail = cli.email || '';
   p.condicionPago = cli.condicionPago || '';
-  p.observacionesPresupuesto = 'Convertido desde OF de Stock ' + p.ordenNumero;
+  p.observacionesPresupuesto = (STATE.config && STATE.config.obsPresupuestoDefault) ? STATE.config.obsPresupuestoDefault : (($('obsPresupuesto') && $('obsPresupuesto').value) ? $('obsPresupuesto').value.trim() : '');
   p.items.forEach(function(it){
     it.clienteId = cli.id;
     it.clienteRazonSocial = cli.razonSocial;
