@@ -68,6 +68,7 @@ Supabase ref: crkhdmpwvvozguyywrem
 ## 5. SISTEMAS DE RESPALDO
 - Supabase pausa proyectos inactivos: Se solucionó usando cron-job.org (ping diario a Supabase).
 - Backups de GitHub: Workflow `backup.yml` con permisos `contents: write` y `git add -f`. Corre todos los lunes.
+- IMPORTANTE SUPABASE: El proyecto activo está en la organización `tubcor-db` (la org `TUBCOR` está vacía). El cronjob en cron-job.org se actualizó a la URL pública `https://crkhdmpwvvozguyywrem.supabase.co/auth/v1/health` (sin clave) y da 200 OK diariamente a las 4:00 hs.
 
 ## 6. PENDIENTES / OBSERVACIONES (Para el próximo chat)
 - **Código de Catálogo:** Actualmente el `codigo` (ej. 77-100-51) es el mismo para variantes con distinto proveedor. Evaluar si se le quiere agregar un sufijo (ej. 77-100-51-DPM) para distinguirlos visualmente en el árbol.

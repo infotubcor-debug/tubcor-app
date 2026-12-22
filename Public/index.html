@@ -825,8 +825,17 @@ table tbody tr:hover{background:#f8fafc}
     <button class="tab" data-fintab="cobrar"><i class="fa-solid fa-hand-holding-dollar"></i> Por cobrar</button>
     <button class="tab" data-fintab="pagar"><i class="fa-solid fa-file-invoice"></i> Por pagar</button>
     <button class="tab" data-fintab="conciliacion"><i class="fa-solid fa-scale-balanced"></i> Conciliación</button>
+    <button class="tab" data-fintab="comprobantes"><i class="fa-solid fa-file-invoice"></i> Comprobantes</button>
   </div>
 
+  <div class="fin-sub" id="finsub-comprobantes">
+    <div class="card">
+      <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200">
+        <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-file-invoice" style="color:#16a34a"></i> Facturas y Remitos</div>
+      </div>
+      <div id="finComprobantesLista"></div>
+    </div>
+  </div>
   <div class="fin-sub" id="finsub-bancos">
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
       <div class="card">
@@ -4719,7 +4728,8 @@ window.anularSaldoRestante = function(presId) {
   const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
   const descPct = p.descuentoPct || 0;
   const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
-  const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+  const _totFact = (typeof window.obtenerTotalFacturadoPres === "function") ? window.obtenerTotalFacturadoPres(p) : null;
+  const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
   const cob = cobradoDocumento(presId);
   const pend = Math.max(0, totalDoc - cob);
   
@@ -4973,7 +4983,8 @@ function renderFinCobrar(){
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
     const descPct = p.descuentoPct || 0;
     const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
-    const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+    const _totFact = (typeof window.obtenerTotalFacturadoPres === "function") ? window.obtenerTotalFacturadoPres(p) : null;
+  const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
     if (pend > 0){
@@ -4997,7 +5008,7 @@ function renderFinCobrar(){
   $('cobClientes').textContent = count;
   const tb = $('cobLista');
   tb.innerHTML = rows.length ? rows.map(r=>`<tr>
-    <td><b>${esc(r.p.numero)}</b></td>
+    <td><b>${esc(r.p.numero)}</b>${(r.p.facturas && r.p.facturas.length) ? '<br/><span class="badge badge-green" style="font-size:9px">Fact. ' + esc(r.p.facturas[r.p.facturas.length-1].tipo + ' ' + r.p.facturas[r.p.facturas.length-1].numero) + '</span>' : ''}${(r.p.remitos && r.p.remitos.length) ? '<br/><span class="badge badge-blue" style="font-size:9px">' + r.p.remitos.length + ' rem.</span>' : ''}</td>
     <td>${esc(r.p.clienteRazonSocial)}</td>
     <td>${formatoFecha(r.p.fecha)}${r.dias > 30 ? ` <span class="badge badge-red">${r.dias}d</span>` : ''}</td>
     <td>${money(r.totalDoc)}</td>
@@ -5005,6 +5016,7 @@ function renderFinCobrar(){
     <td style="font-weight:700;color:#b45309">${money(r.pend)}</td>
     <td style="display:flex;gap:4px;justify-content:center;">
     <button class="btn btn-primary btn-sm" onclick="registrarCobro('${r.p.id}')" title="Registrar cobro"><i class="fa-solid fa-hand-holding-dollar"></i> Cobrar</button>
+    <button class="btn btn-secondary btn-sm" onclick="abrirModalComprobantes('${r.p.id}')" title="Facturas y Remitos"><i class="fa-solid fa-file-invoice"></i> Comp.</button>
     <button class="btn btn-secondary btn-sm" onclick="verPagosPresupuesto('${r.p.id}')" title="Ver historial de pagos"><i class="fa-solid fa-list-ul"></i> Pagos</button>
     <button class="btn btn-danger btn-sm" onclick="anularSaldoRestante('${r.p.id}')" title="Cerrar con diferencia"><i class="fa-solid fa-check-double"></i> Cerrar</button>
   </td>
@@ -5015,7 +5027,8 @@ function registrarCobro(presId){
   const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
   const descPct = p.descuentoPct || 0;
   const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
-  const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+  const _totFact = (typeof window.obtenerTotalFacturadoPres === "function") ? window.obtenerTotalFacturadoPres(p) : null;
+  const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
   const cob = cobradoDocumento(presId);
   const pend = Math.max(0, totalDoc - cob);
   const impStr = prompt(`Importe del cobro para ${p.numero}\nTotal: ${money(totalDoc)}\nYa cobrado: ${money(cob)}\nPendiente: ${money(pend)}\n\nIngresá el importe del pago (puede ser parcial):`, pend.toFixed(2));
@@ -5083,13 +5096,25 @@ function registrarCobro(presId){
     toast('eCheq agregado a cartera vinculado al presupuesto','ok');
   }
   
-  // Verificar si ya se pagó todo para archivar automáticamente
+  // Verificar si ya se pagó todo para archivar automáticamente (respetando parciales)
   const cobradoTotal = cobradoDocumento(presId);
-  if (cobradoTotal >= totalDoc - 0.10) {
+  const tieneFacts = (p.facturas && p.facturas.length > 0);
+  let completo = false;
+  if (tieneFacts) {
+    const uPres = (typeof window._getUnidadesPres === "function") ? window._getUnidadesPres(p) : (p.items || []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
+    const uFact = (typeof window._getUnidadesFacturadas === "function") ? window._getUnidadesFacturadas(p) : 0;
+    const totFac = (typeof window._getImporteFacturado === "function") ? window._getImporteFacturado(p) : totalDoc;
+    if (uFact >= uPres - 1 && cobradoTotal >= totFac - 0.10) completo = true;
+  } else {
+    if (cobradoTotal >= totalDoc - 0.10) completo = true;
+  }
+  if (completo) {
     p.archivado = true;
     p.ofArchivada = true;
     save(['presupuestos']);
     if (typeof toast === 'function') toast('Presupuesto saldado. Archivado automáticamente.', 'ok');
+  } else if (tieneFacts) {
+    if (typeof toast === 'function') toast('Cobro registrado. Quedan unidades por facturar/entregar.', 'ok');
   }
   
   renderFinCobrar(); renderFinBancos(); renderFinEcheqs(); renderFinanzas();
@@ -5228,7 +5253,8 @@ function renderFinanzas(){
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
     const descPct = p.descuentoPct || 0;
     const subtotalBase = p.items.reduce((a,x)=>a + N(x.precioVentaTotal), 0);
-    const t = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+    const _totFact = (typeof window.obtenerTotalFacturadoPres === "function") ? window.obtenerTotalFacturadoPres(p) : null;
+  const t = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
     const c = cobradoDocumento(p.id);
     porCobrar += Math.max(0, t - c);
   });
@@ -6336,6 +6362,272 @@ window.abrirPresupuestoDesdeCliente = function(id){
 
 document.addEventListener('DOMContentLoaded', iniciarAuth);
 </script>
-<script src="tubcor-extension.js"></script>
+<script src="tubcor-extension.js">
+// ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) =====
+window._getUnidadesPres = function(p){
+  return (p && p.items ? p.items : []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
+};
+window._getUnidadesFacturadas = function(p){
+  if (!p || !p.facturas || !p.facturas.length) return 0;
+  var uPres = window._getUnidadesPres(p);
+  return p.facturas.reduce(function(s,f){
+    if (f.cantidad !== undefined && f.cantidad !== null) return s + (N(f.cantidad) || 0);
+    var totFac = (p.facturas || []).reduce(function(a,x){ return a + (N(x.importe) || 0); }, 0);
+    return s + (totFac > 0 ? Math.round(uPres * (N(f.importe)||0) / totFac) : 0);
+  }, 0);
+};
+window._getImporteFacturado = function(p){
+  if (!p || !p.facturas || !p.facturas.length) return 0;
+  return p.facturas.reduce(function(s,f){ return s + (N(f.importe) || 0); }, 0);
+};
+window.obtenerTotalFacturadoPres = function(p){
+  if (!p || !p.facturas || !p.facturas.length) return null;
+  var s = window._getImporteFacturado(p);
+  return s > 0 ? s : null;
+};
+window.sincronizarProduccionRemitos = function(p){
+  if (!p) return;
+  var rems = p.remitos || [];
+  var totalRemitido = 0;
+  rems.forEach(function(r){ totalRemitido += N(r.cantidad) || 0; });
+  var prods = (STATE.produccion || []).filter(function(x){ return x.ofId === p.id; });
+  var totalProducido = 0;
+  prods.forEach(function(x){ totalProducido += N(x.cantidad) || 0; });
+  var diff = totalRemitido - totalProducido;
+  if (diff > 0) {
+    var totalIt = (p.items || []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0) || 1;
+    var items = (p.items || []).map(function(it){
+      var ratio = diff / totalIt;
+      var cantFab = Math.round((N(it.cantidad) || 0) * ratio);
+      var papelKg = (N(it.papelKg) || 0) * cantFab;
+      var adhSecoKg = (N(it.adhSecoKg) || 0) * cantFab;
+      var pastaKg = (N(it.pastaTotalKg) || 0) * cantFab;
+      var fP = (N(it.gramajePrinc) || 0) * (N(it.anchoPrinc) || 0);
+      var fR = ((N(it.gramajeRell) || 0) * (N(it.anchoRell) || 0)) * (N(it.cantRelleno) || 0);
+      var fT = (N(it.gramajeTapa) || 0) * (N(it.anchoTapa) || 0);
+      var sumF = fP + fR + fT || 1;
+      return {
+        itemId: it.itemId, diametro: it.diametro, longitud: it.longitud,
+        cantFab: cantFab, papelKg: papelKg, adhSecoKg: adhSecoKg, pastaKg: pastaKg,
+        kgPrinc: papelKg * (fP/sumF), kgRell: papelKg * (fR/sumF), kgTapa: papelKg * (fT/sumF),
+        anchoPrinc: it.anchoPrinc, gramajePrinc: it.gramajePrinc,
+        anchoRell: it.anchoRell, gramajeRell: it.gramajeRell, cantRelleno: it.cantRelleno,
+        anchoTapa: it.anchoTapa, gramajeTapa: it.gramajeTapa
+      };
+    });
+    var totC = 0, sumP = 0;
+    (p.items || []).forEach(function(it){
+      var c = N(it.cantidad) || 0;
+      var pu = N(it.pesoUnitG) || 0;
+      totC += c; sumP += c * pu;
+    });
+    var pesoProm = totC > 0 ? sumP / totC : 0;
+    var fechaRem = rems.length ? rems[rems.length - 1].fecha : today();
+    STATE.produccion.push({
+      id: uid("prod"), fecha: fechaRem,
+      ofId: p.id, ofNumero: p.ordenNumero, presNumero: p.numero,
+      cliente: p.clienteRazonSocial,
+      cantidad: diff, pesoPromedio: pesoProm, items: items
+    });
+    save(["produccion"]);
+    if (typeof renderProduccion === "function") renderProduccion();
+  }
+};
+window.abrirModalComprobantes = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  p.remitos = p.remitos || [];
+  p.facturas = p.facturas || [];
+  var old = document.getElementById("modalComprobantesBg");
+  if (old) old.remove();
+  var cantPres = window._getUnidadesPres(p);
+  var cantRem = p.remitos.reduce(function(s,r){ return s + (N(r.cantidad) || 0); }, 0);
+  var cantProd = (STATE.produccion || []).filter(function(x){ return x.ofId === p.id; }).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
+  var cantFact = window._getUnidadesFacturadas(p);
+  var impFact = window._getImporteFacturado(p);
+  var porFacturar = Math.max(0, cantPres - cantFact);
+  var porRemitir = Math.max(0, cantPres - cantRem);
+  var subtotalBase = (p.items || []).reduce(function(s,x){ return s + N(x.precioVentaTotal); }, 0);
+  var ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+  var descPct = p.descuentoPct || 0;
+  var totalPres = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+
+  var remHtml = p.remitos.length ? p.remitos.map(function(r){
+    return '<tr><td><b>' + esc(r.numero) + '</b></td><td>' + esc(r.fecha) + '</td><td class="num">' + (N(r.cantidad)||0).toLocaleString("es-AR") + '</td><td>' + esc(r.transporte||"—") + ' <span style="font-size:10px;color:#64748b">' + esc(r.obs||"") + '</span></td><td><button class="btn btn-danger btn-sm" onclick="eliminarRemitoComprobante(\'' + p.id + '\',\'' + r.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
+  }).join("") : '<tr><td colspan="5" class="empty">Sin remitos cargados.</td></tr>';
+
+  var facHtml = p.facturas.length ? p.facturas.map(function(f){
+    var cantTxt = f.cantidad ? (N(f.cantidad).toLocaleString("es-AR") + " u.") : "";
+    return '<tr><td><b>' + esc(f.tipo + " " + f.numero) + '</b></td><td>' + esc(f.fecha) + '</td><td class="num">' + money(f.importe) + (cantTxt ? '<br/><span style="font-size:10px;color:#64748b">' + cantTxt + '</span>' : '') + '</td><td>' + (f.anticipada ? '<span class="badge badge-amber">Anticipo</span> ' : '') + esc((f.remitos||[]).join(", ")) + '</td><td><button class="btn btn-danger btn-sm" onclick="eliminarFacturaComprobante(\'' + p.id + '\',\'' + f.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
+  }).join("") : '<tr><td colspan="5" class="empty">Sin facturas cargadas (venta interna sin factura/remito).</td></tr>';
+
+  var remChecks = p.remitos.length ? p.remitos.map(function(r){
+    return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;font-size:11px;"><input type="checkbox" class="compFacRemCheck" value="' + esc(r.numero) + '"/> ' + esc(r.numero) + ' (' + (N(r.cantidad)||0) + ' u.)</label>';
+  }).join("") : '<span style="font-size:11px;color:#64748b;">No hay remitos cargados.</span>';
+
+  var div = document.createElement("div");
+  div.id = "modalComprobantesBg";
+  div.className = "modal-bg";
+  div.style.zIndex = "9998";
+  div.innerHTML = '<div class="modal" style="width: 780px; max-width: 96vw; max-height: 92vh; overflow:auto;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+      '<div><div style="font-size:15px;font-weight:800;color:#0f172a;">Comprobantes · ' + esc(p.numero) + ' / ' + esc(p.ordenNumero||"") + '</div>' +
+      '<div style="font-size:11px;color:#64748b;">' + esc(p.clienteRazonSocial) + '</div></div>' +
+      '<button class="btn btn-secondary btn-sm" onclick="document.getElementById(\'modalComprobantesBg\').remove()">Cerrar</button>' +
+    '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:11px;">' +
+      '<span class="badge badge-gray">Presupuestado: ' + cantPres.toLocaleString("es-AR") + ' u.</span>' +
+      '<span class="badge badge-blue">Producido: ' + cantProd.toLocaleString("es-AR") + ' u.</span>' +
+      '<span class="badge badge-green">Remitido: ' + cantRem.toLocaleString("es-AR") + ' u.</span>' +
+      '<span class="badge badge-amber">Facturado: ' + cantFact.toLocaleString("es-AR") + ' u. (' + money(impFact) + ')</span>' +
+      '<span class="badge badge-gray">Por facturar: ' + porFacturar.toLocaleString("es-AR") + ' u.</span>' +
+    '</div>' +
+    '<div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">REMITOS (entregas parciales o totales)</div>' +
+    '<table class="paper-table" style="margin-bottom:6px;"><thead><tr><th>N° Remito</th><th>Fecha</th><th class="num">Cant.</th><th>Transporte / Obs.</th><th></th></tr></thead><tbody>' + remHtml + '</tbody></table>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:12px;">' +
+      '<div><label>N° Remito</label><input id="compRemNro" placeholder="Ej: R-0001"/></div>' +
+      '<div><label>Fecha</label><input id="compRemFecha" type="date" value="' + today() + '"/></div>' +
+      '<div><label>Cantidad entregada</label><input id="compRemCant" type="number" value="' + porRemitir + '"/></div>' +
+      '<div><label>Transporte / Quién retira</label><input id="compRemTransp" placeholder="Opcional"/></div>' +
+    '</div>' +
+    '<div style="margin-bottom:12px;"><label>Observaciones remito</label><input id="compRemObs" placeholder="Opcional"/></div>' +
+    '<button class="btn btn-primary btn-sm" onclick="guardarRemitoComprobante(\'' + p.id + '\')"><i class="fa-solid fa-plus"></i> Agregar Remito (sincroniza Producción)</button>' +
+    '<div style="border-top:1px solid #e2e8f0;margin:14px 0 10px;"></div>' +
+    '<div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">FACTURAS (A / B · parciales o totales)</div>' +
+    '<table class="paper-table" style="margin-bottom:6px;"><thead><tr><th>Factura</th><th>Fecha</th><th class="num">Importe / Cant.</th><th>Remitos / Tipo</th><th></th></tr></thead><tbody>' + facHtml + '</tbody></table>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+      '<div><label>Tipo</label><select id="compFacTipo"><option value="A">Factura A</option><option value="B">Factura B</option></select></div>' +
+      '<div><label>Número</label><input id="compFacNro" placeholder="0001-00001234"/></div>' +
+      '<div><label>Fecha</label><input id="compFacFecha" type="date" value="' + today() + '"/></div>' +
+      '<div><label>Cant. facturada (u.)</label><input id="compFacCant" type="number" value="' + porFacturar + '" oninput="window._autoCalcFacturaImporte(\'' + p.id + '\')"/></div>' +
+    '</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+      '<div><label>Importe total</label><input id="compFacImporte" type="number" step="0.01" value="' + (Math.round(totalPres*100)/100) + '"/></div>' +
+      '<div><label>CAE (opcional)</label><input id="compFacCae"/></div>' +
+      '<div style="display:flex;align-items:center;gap:6px;padding-top:16px;"><input id="compFacAnticipada" type="checkbox"/> <label for="compFacAnticipada" style="margin:0;">Pago anticipado</label></div>' +
+    '</div>' +
+    '<div style="margin-bottom:8px;"><label>Remitos asociados a esta factura</label><div>' + remChecks + '</div></div>' +
+    '<button class="btn btn-primary btn-sm" onclick="guardarFacturaComprobante(\'' + p.id + '\')"><i class="fa-solid fa-plus"></i> Guardar Factura</button>' +
+  '</div>';
+  document.body.appendChild(div);
+};
+window._autoCalcFacturaImporte = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var cantPres = window._getUnidadesPres(p);
+  var elCant = $("compFacCant");
+  var elImp = $("compFacImporte");
+  if (!elCant || !elImp) return;
+  var c = N(elCant.value);
+  if (cantPres > 0 && c > 0) {
+    var subtotalBase = (p.items || []).reduce(function(s,x){ return s + N(x.precioVentaTotal); }, 0);
+    var ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    var descPct = p.descuentoPct || 0;
+    var totalPres = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+    elImp.value = Math.round(totalPres * (c / cantPres) * 100) / 100;
+  }
+};
+window.guardarRemitoComprobante = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var nro = ($("compRemNro").value || "").trim();
+  var fecha = $("compRemFecha").value || today();
+  var cant = parseInt($("compRemCant").value, 10) || 0;
+  var transp = ($("compRemTransp").value || "").trim();
+  var obs = ($("compRemObs").value || "").trim();
+  if (!nro) return toast("Ingresá N° de remito", "err");
+  if (cant <= 0) return toast("Ingresá cantidad entregada", "err");
+  p.remitos = p.remitos || [];
+  p.remitos.push({ id: uid("rem"), numero: nro, fecha: fecha, cantidad: cant, transporte: transp, obs: obs });
+  window.sincronizarProduccionRemitos(p);
+  save(["presupuestos", "produccion"]);
+  window.abrirModalComprobantes(presId);
+  if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes();
+  if (typeof renderFinCobrar === "function") renderFinCobrar();
+  if (typeof renderFinanzas === "function") renderFinanzas();
+  if (typeof renderOF === "function") renderOF();
+  toast("Remito guardado y sincronizado con Producción", "ok");
+};
+window.eliminarRemitoComprobante = function(presId, remId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  if (!confirm("¿Eliminar este remito? (No borra la producción ya registrada)")) return;
+  p.remitos = (p.remitos || []).filter(function(r){ return r.id !== remId; });
+  save(["presupuestos"]);
+  window.abrirModalComprobantes(presId);
+  if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes();
+  if (typeof renderFinCobrar === "function") renderFinCobrar();
+};
+window.guardarFacturaComprobante = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var tipo = $("compFacTipo").value || "A";
+  var nro = ($("compFacNro").value || "").trim();
+  var fecha = $("compFacFecha").value || today();
+  var cant = parseInt($("compFacCant").value, 10) || 0;
+  var importe = N($("compFacImporte").value);
+  var cae = ($("compFacCae").value || "").trim();
+  var anticipada = $("compFacAnticipada").checked;
+  var rems = [];
+  document.querySelectorAll(".compFacRemCheck:checked").forEach(function(ch){ rems.push(ch.value); });
+  if (!nro) return toast("Ingresá número de factura", "err");
+  if (!(importe > 0)) return toast("Ingresá importe válido", "err");
+  p.facturas = p.facturas || [];
+  p.facturas.push({ id: uid("fac"), tipo: tipo, numero: nro, fecha: fecha, cantidad: cant, importe: importe, cae: cae, anticipada: anticipada, remitos: rems });
+  save(["presupuestos"]);
+  window.abrirModalComprobantes(presId);
+  if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes();
+  if (typeof renderFinCobrar === "function") renderFinCobrar();
+  if (typeof renderFinanzas === "function") renderFinanzas();
+  toast("Factura guardada", "ok");
+};
+window.eliminarFacturaComprobante = function(presId, facId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  if (!confirm("¿Eliminar esta factura?")) return;
+  p.facturas = (p.facturas || []).filter(function(f){ return f.id !== facId; });
+  save(["presupuestos"]);
+  window.abrirModalComprobantes(presId);
+  if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes();
+  if (typeof renderFinCobrar === "function") renderFinCobrar();
+  if (typeof renderFinanzas === "function") renderFinanzas();
+};
+window.renderFinComprobantes = function(){
+  var cont = $("finComprobantesLista");
+  if (!cont) return;
+  var list = (STATE.presupuestos || []).filter(function(p){ return !p.archivado; });
+  if (!list.length) { cont.innerHTML = '<div class="empty">Sin presupuestos activos.</div>'; return; }
+  var rowsHtml = list.map(function(p){
+    var cantPres = window._getUnidadesPres(p);
+    var rems = p.remitos || [];
+    var cantRem = rems.reduce(function(s,r){ return s + (N(r.cantidad) || 0); }, 0);
+    var facs = p.facturas || [];
+    var cantFac = window._getUnidadesFacturadas(p);
+    var impFac = window._getImporteFacturado(p);
+    var estado = "";
+    var badgeCls = "badge-gray";
+    if (facs.length && cantFac >= cantPres - 1) { estado = "Facturado completo"; badgeCls = "badge-green"; }
+    else if (facs.length) { estado = "Facturado parcial (" + cantFac.toLocaleString("es-AR") + "/" + cantPres.toLocaleString("es-AR") + " u.)"; badgeCls = "badge-amber"; }
+    else if (rems.length) { estado = "Con remito, sin factura"; badgeCls = "badge-blue"; }
+    else { estado = "Venta interna (sin factura ni remito)"; }
+    return '<tr>' +
+      '<td><b>' + esc(p.numero) + '</b><br/><span style="font-size:10px;color:#64748b">' + esc(p.ordenNumero || "") + '</span></td>' +
+      '<td>' + esc(p.clienteRazonSocial) + '</td>' +
+      '<td>' + esc(p.fecha) + '</td>' +
+      '<td class="num">' + cantPres.toLocaleString("es-AR") + '</td>' +
+      '<td class="num">' + cantRem.toLocaleString("es-AR") + ' (' + rems.length + ' rem.)</td>' +
+      '<td class="num">' + (cantFac ? cantFac.toLocaleString("es-AR") + ' u.<br/><span style="font-size:10px;color:#64748b">' + money(impFac) + '</span>' : '—') + '</td>' +
+      '<td><span class="badge ' + badgeCls + '">' + esc(estado) + '</span></td>' +
+      '<td><button class="btn btn-primary btn-sm" onclick="abrirModalComprobantes(\'' + p.id + '\')"><i class="fa-solid fa-file-invoice"></i> Cargar / Ver</button></td>' +
+    '</tr>';
+  }).join("");
+  cont.innerHTML = '<table class="paper-table"><thead><tr><th>Documento / OF</th><th>Cliente</th><th>Fecha</th><th class="num">Presup.</th><th class="num">Remitido</th><th class="num">Facturado</th><th>Estado</th><th>Acción</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+};
+document.addEventListener("click", function(e){
+  var btn = e.target && e.target.closest ? e.target.closest('#finSubTabs button[data-fintab="comprobantes"]') : null;
+  if (btn) { setTimeout(function(){ if (typeof window.renderFinComprobantes === "function") window.renderFinComprobantes(); }, 30); }
+});
+// ===== FIN MÓDULO COMPROBANTES =====
+</script>
 </body>
 </html>
