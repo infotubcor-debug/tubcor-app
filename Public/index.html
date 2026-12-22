@@ -4787,8 +4787,8 @@ window.verPagosPresupuesto = function(presId) {
 };
 
 function cobradoDocumento(presId){
-  const porBanco = STATE.movBancos.filter(m=>m.presupuestoId===presId && m.tipo==='ingreso').reduce((s,m)=>s+N(m.importe),0);
-  const porEcheq = STATE.echeqs.filter(e=>e.presupuestoId===presId && e.estado==='acreditado').reduce((s,e)=>s+N(e.importe),0);
+  const porBanco = STATE.movBancos.filter(m=>m.presupuestoId===presId && m.tipo==='ingreso' && !m.echeqId).reduce((s,m)=>s+N(m.importe),0);
+  const porEcheq = STATE.echeqs.filter(e=>e.presupuestoId===presId).reduce((s,e)=>s+N(e.importe),0);
   return porBanco + porEcheq;
 }
 function nuevaCuenta(){
@@ -4915,20 +4915,31 @@ function depositarEcheq(id){
 }
 function acreditarEcheq(id){
   const e = STATE.echeqs.find(x=>x.id===id); if (!e) return;
-  if (e.estado !== 'depositado') return toast('Primero depositá el eCheq','err');
+  if (e.estado !== 'depositado' && e.estado !== 'en_cartera') return toast('Primero depositá el eCheq','err');
+  let cuentaId = e.cuentaDeposito;
+  if (!cuentaId) {
+    if (!STATE.bancos.length) return toast('Primero cargá una cuenta bancaria','err');
+    const cuentas = STATE.bancos.map((b,i)=>`${i+1}. ${b.nombre}`).join('\n');
+    const resp = prompt(`¿En qué cuenta se acredita?\n\n${cuentas}\n\nIngresá el número:`, '1');
+    if (resp === null) return;
+    const idx = Number(resp)-1;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= STATE.bancos.length) return toast('Número inválido','err');
+    cuentaId = STATE.bancos[idx].id;
+  }
   const fecha = prompt('Fecha real de acreditación (AAAA-MM-DD):', today()) || today();
   e.estado = 'acreditado';
   e.fechaAcreditacion = fecha;
-  e.cuentaAcreditacion = e.cuentaDeposito;
+  e.cuentaAcreditacion = cuentaId;
+  e.importeNeto = e.importe;
   STATE.movBancos.push({
-    id: uid('mb'), cuentaId: e.cuentaAcreditacion, fecha,
+    id: uid('mb'), cuentaId: cuentaId, fecha,
     tipo: 'ingreso', importe: e.importe,
     concepto: 'Acreditación eCheq ' + e.numero + ' · ' + (e.concepto || e.banco),
     echeqId: e.id, presupuestoId: e.presupuestoId || null, conciliado: false
   });
   save(['echeqs','movBancos']);
-  renderFinEcheqs(); renderFinBancos(); renderFinanzas();
-  toast('eCheq acreditado · ingreso bancario generado','ok');
+  renderFinEcheqs(); renderFinBancos(); renderFinanzas(); renderFinCobrar();
+  toast('eCheq acreditado por valor nominal · ingreso bancario generado','ok');
 }
 function endosarEcheq(id){
   const e = STATE.echeqs.find(x=>x.id===id); if (!e) return;
