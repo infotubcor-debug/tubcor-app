@@ -7001,6 +7001,202 @@ window.asignarClienteAStockOF = function(){
   toast('OF convertida en ' + numPres + ' para ' + cli.razonSocial, 'ok');
 };
 // ===== FIN MÓDULO OF STOCK =====
+
+// ===== MÓDULO EXPORTAR RESPALDOS =====
+window._descargarArchivo = function(nombre, contenido, mime){
+  try {
+    var blob = (contenido instanceof Blob) ? contenido : new Blob([contenido], {type: mime || "application/octet-stream"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 1000);
+  } catch(e) { console.error(e); if (typeof toast === "function") toast("Error descargando archivo: " + e.message, "err"); }
+};
+
+window.exportarBackupJSON = function(){
+  var fecha = today();
+  var payload = { exportado: new Date().toISOString(), app: "TUBCOR", state: STATE };
+  window._descargarArchivo("TUBCOR_backup_" + fecha + ".json", JSON.stringify(payload, null, 2), "application/json");
+  if (typeof toast === "function") toast("Backup JSON descargado", "ok");
+};
+
+window._cargarSheetJS = function(cb){
+  if (window.XLSX) return cb(true);
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  s.onload = function(){ cb(true); };
+  s.onerror = function(){ cb(false); };
+  document.head.appendChild(s);
+};
+
+window.exportarExcelTUBCOR = function(){
+  if (typeof toast === "function") toast("Generando planilla Excel...", "ok");
+  window._cargarSheetJS(function(ok){
+    if (!ok || !window.XLSX) {
+      if (typeof toast === "function") toast("No se pudo cargar el generador de Excel (revisá conexión). Se descargó el JSON.", "err");
+      window.exportarBackupJSON();
+      return;
+    }
+    try {
+      var wb = XLSX.utils.book_new();
+      // 1. Clientes
+      var cliRows = (STATE.clientes || []).map(function(c){
+        return {
+          "Razón Social": c.razonSocial || "",
+          "CUIT": c.cuit || "",
+          "Condición IVA": c.condicionIVA || "",
+          "Domicilio": c.domicilio || "",
+          "Localidad": c.localidad || "",
+          "Contacto": c.contacto || "",
+          "Teléfono": c.telefono || "",
+          "Email": c.email || "",
+          "Condición Pago": c.condicionPago || ""
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cliRows.length ? cliRows : [{}]), "Clientes");
+
+      // 2. Catálogo
+      var catRows = (STATE.catalogo || []).map(function(c){
+        var rell = (c.rellenos || []).map(function(r){ return (r.cant||0) + "x " + (r.ancho||0) + "mm/" + (r.gramaje||0) + "g" + (r.fab ? " (" + r.fab + ")" : ""); }).join(" | ");
+        return {
+          "Código": c.codigo || "",
+          "Diámetro": c.diametro || 0,
+          "Largo": c.longitud || 0,
+          "Espesor (mm)": c.espesor || 0,
+          "Peso Teórico (g)": c.pesoTeoricoG || 0,
+          "Peso Real (g)": c.pesoRealG || 0,
+          "Principal Ancho": c.anchoPrinc || 0,
+          "Principal Gramaje": c.gramajePrinc || 0,
+          "Principal Fábrica": c.fabPrinc || "",
+          "Rellenos": rell,
+          "Tapa Ancho": c.anchoTapa || 0,
+          "Tapa Gramaje": c.gramajeTapa || 0,
+          "Tapa Fábrica": c.fabTapa || "",
+          "Precio Lista Unitario": c.precioListaUnit || 0,
+          "Coef Lista ($/kg)": c.coefLista || 0
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(catRows.length ? catRows : [{}]), "Catálogo");
+
+      // 3. Presupuestos / OF (cabecera resumen)
+      var presRows = [];
+      (STATE.presupuestos || []).forEach(function(p){
+        var ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+        var descPct = p.descuentoPct || 0;
+        var subBase = (p.items || []).reduce(function(s,x){ return s + (N(x.precioVentaTotal) || 0); }, 0);
+        var impFact = (p.facturas || []).reduce(function(s,f){ return s + (N(f.importe) || 0); }, 0);
+        var totalDoc = (typeof window.obtenerTotalFacturadoPres === "function" && window.obtenerTotalFacturadoPres(p)) ? window.obtenerTotalFacturadoPres(p) : subBase * (1 - descPct/100) * (1 + ivaPct/100);
+        var cob = (typeof cobradoDocumento === "function") ? cobradoDocumento(p.id) : 0;
+        var cantPres = (p.items || []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
+        var cantFact = (typeof window._getUnidadesFacturadas === "function") ? window._getUnidadesFacturadas(p) : 0;
+        var cantRem = (p.remitos || []).reduce(function(s,r){ return s + (N(r.cantidad) || 0); }, 0);
+        var estado = p.esStock ? "STOCK" : (p.archivado ? "Archivado" : "Activo");
+        presRows.push({
+          "Documento": p.numero || "",
+          "OF": p.ordenNumero || "",
+          "Fecha": p.fecha || "",
+          "Cliente": p.clienteRazonSocial || "",
+          "Estado": estado,
+          "IVA %": ivaPct,
+          "Descuento %": descPct,
+          "Unidades presup.": cantPres,
+          "Unidades remitidas": cantRem,
+          "Unidades facturadas": cantFact,
+          "Subtotal neto": Math.round(subBase * 100)/100,
+          "Total documento": Math.round(totalDoc * 100)/100,
+          "Facturado monto": Math.round(impFact * 100)/100,
+          "Cobrado": Math.round(cob * 100)/100,
+          "Pendiente": Math.round(Math.max(0, totalDoc - cob) * 100)/100,
+          "Cant. Facturas": (p.facturas || []).length,
+          "Cant. Remitos": (p.remitos || []).length
+        });
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(presRows.length ? presRows : [{}]), "Presupuestos");
+
+      // 4. Movimientos bancarios
+      var cuentaMap = {};
+      (STATE.bancos || []).forEach(function(b){ cuentaMap[b.id] = b.nombre || b.id; });
+      var movRows = (STATE.movBancos || []).map(function(m){
+        return {
+          "Fecha": m.fecha || "",
+          "Cuenta": m.cuentaId === "efectivo" ? "Efectivo" : (cuentaMap[m.cuentaId] || m.cuentaId || ""),
+          "Tipo": m.tipo || "",
+          "Importe": N(m.importe) || 0,
+          "Concepto": m.concepto || "",
+          "Conciliado": m.conciliado ? "Sí" : "No"
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(movRows.length ? movRows : [{}]), "Movimientos Bancos");
+
+      // 5. eCheqs
+      var echRows = (STATE.echeqs || []).map(function(e){
+        return {
+          "Número": e.numero || "",
+          "Banco": e.banco || "",
+          "Concepto": e.concepto || "",
+          "Emisión": e.emision || "",
+          "Vencimiento": e.vencimiento || "",
+          "Importe": N(e.importe) || 0,
+          "Estado": e.estado || "",
+          "Fecha Acreditación": e.fechaAcreditacion || ""
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(echRows.length ? echRows : [{}]), "eCheqs");
+
+      // 6. Producción
+      var prodRows = (STATE.produccion || []).map(function(pr){
+        var cant = N(pr.cantidad) || 0;
+        var pp = N(pr.pesoPromedio) || 0;
+        var kgReal = cant * pp / 1000;
+        var kgTeor = (pr.items || []).reduce(function(s,it){ return s + (N(it.papelKg) || 0) + (N(it.adhSecoKg) || 0); }, 0);
+        var desv = kgReal - kgTeor;
+        return {
+          "Fecha": pr.fecha || "",
+          "OF": pr.ofNumero || "",
+          "Presupuesto": pr.presNumero || "",
+          "Cliente": pr.cliente || "",
+          "Cantidad": cant,
+          "Peso Prom. (g)": pp,
+          "Kg Reales": Math.round(kgReal * 100)/100,
+          "Kg Teóricos": Math.round(kgTeor * 100)/100,
+          "Desvío kg": Math.round(desv * 100)/100,
+          "Desvío %": kgTeor > 0 ? Math.round((desv / kgTeor) * 10000)/100 : 0
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(prodRows.length ? prodRows : [{}]), "Producción");
+
+      var fecha = today();
+      XLSX.writeFile(wb, "TUBCOR_Planilla_" + fecha + ".xlsx");
+      if (typeof toast === "function") toast("Planilla Excel descargada", "ok");
+    } catch(err) {
+      console.error("Error exportarExcelTUBCOR:", err);
+      if (typeof toast === "function") toast("Error generando Excel: " + err.message, "err");
+    }
+  });
+};
+
+window._inyectarBotonesExportar = function(){
+  if (document.getElementById("tubcorExportBtns")) return;
+  var header = document.querySelector("header") || document.body;
+  var cont = document.createElement("div");
+  cont.id = "tubcorExportBtns";
+  cont.style.cssText = "display:inline-flex;gap:4px;align-items:center;margin-left:6px;";
+  cont.innerHTML =
+    "<button class=\"btn btn-secondary btn-sm\" onclick=\"exportarBackupJSON()\" title=\"Descargar respaldo completo JSON\" style=\"font-size:10px;padding:4px 7px\"><i class=\"fa-solid fa-download\"></i> JSON</button>" +
+    "<button class=\"btn btn-secondary btn-sm\" onclick=\"exportarExcelTUBCOR()\" title=\"Descargar planilla Excel con datos\" style=\"font-size:10px;padding:4px 7px\"><i class=\"fa-solid fa-file-excel\"></i> Excel</button>";
+  var nav = header.querySelector(".tabs");
+  if (nav && nav.parentNode) {
+    nav.parentNode.insertBefore(cont, nav.nextSibling);
+  } else {
+    header.appendChild(cont);
+  }
+};
+setTimeout(function(){ try { window._inyectarBotonesExportar(); } catch(_){} }, 800);
+setInterval(function(){ try { if (!document.getElementById("tubcorExportBtns")) window._inyectarBotonesExportar(); } catch(_){} }, 2500);
+// ===== FIN MÓDULO EXPORTAR RESPALDOS =====
 </script>
 <script src="tubcor-extension.js">
 
