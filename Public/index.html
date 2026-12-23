@@ -5089,8 +5089,41 @@ function renderFinEcheqs(){
 }
 function renderFinCobrar(){
   const hoy = new Date();
-  let total = 0, vencido = 0, facturadoMes21 = 0, facturadoMes0 = 0, count = 0;
+  let total = 0, vencido = 0, count = 0;
   const rows = [];
+  const mesActualKey = today().slice(0,7);
+  let facturadoMes21 = 0;
+  let facturadoMes0 = 0;
+
+  // 1) FACTURADO MES (21%): solo facturas reales del mes actual y presupuestos con IVA 21%
+  (STATE.presupuestos || []).forEach(function(p){
+    if (p.esStock) return;
+    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    const facts = p.facturas || [];
+    if (ivaPct === 21) {
+      facts.forEach(function(f){
+        const fMes = (f.fecha || p.fecha || '').slice(0,7);
+        if (fMes === mesActualKey) {
+          facturadoMes21 += N(f.importe) || 0;
+        }
+      });
+    }
+  });
+
+  // 2) NO FACTURADO MES (0%): presupuestos del mes con IVA distinto de 21 y que aún no tengan factura (o saldo sin facturar)
+  (STATE.presupuestos || []).forEach(function(p){
+    if (p.esStock) return;
+    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
+    if (ivaPct === 21) return;
+    if ((p.fecha || '').slice(0,7) !== mesActualKey) return;
+    const descPct = p.descuentoPct || 0;
+    const subtotalBase = (p.items || []).reduce(function(s,x){ return s + N(x.precioVentaTotal); }, 0);
+    const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+    const facts = p.facturas || [];
+    const totalFact = facts.reduce(function(s,f){ return s + (N(f.importe) || 0); }, 0);
+    const noFact = Math.max(0, totalDoc - totalFact);
+    if (noFact > 0.10) facturadoMes0 += noFact;
+  });
   STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
     const descPct = p.descuentoPct || 0;
@@ -5107,12 +5140,7 @@ function renderFinCobrar(){
       count++;
       rows.push({ p, totalDoc, cob, pend, dias });
     }
-    const fdoc = new Date(p.fecha);
-    if (fdoc.getMonth() === hoy.getMonth() && fdoc.getFullYear() === hoy.getFullYear()) {
-        if (ivaPct === 21) facturadoMes21 += totalDoc;
-        else facturadoMes0 += totalDoc;
-      }
-  });
+    });
   $('cobTotal').textContent = money(total);
   $('cobVencido').textContent = money(vencido);
   if ($('cobMes21')) $('cobMes21').textContent = money(facturadoMes21);
