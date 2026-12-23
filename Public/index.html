@@ -787,18 +787,52 @@ table tbody tr:hover{background:#f8fafc}
       <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-boxes-stacked" style="color:#16a34a"></i> Registro de producción mensual</div>
       <div class="text-[11px] text-slate-500">Los kg de cartón a comprar se calculan sobre los tubos efectivamente fabricados.</div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
-      <div class="kpi"><div class="k-label">Total por cobrar</div><div class="k-value" id="cobTotal">$0</div></div>
-      <div class="kpi"><div class="k-label">Por cobrar c/IVA 21% (con factura)</div><div class="k-value" id="cobPend21" style="color:#15803d">$0</div></div>
-      <div class="kpi"><div class="k-label">Por cobrar s/IVA 0% (sin factura)</div><div class="k-value" id="cobPend0">$0</div></div>
-      <div class="kpi"><div class="k-label">Vencido +30 días</div><div class="k-value" id="cobVencido" style="color:#b91c1c">$0</div></div>
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
+      <div><label>Fecha</label><input id="prFecha" type="date"/></div>
+      <div><label>Presupuesto / OF</label><select id="prOF"></select></div>
+      <div><label>Cantidad fabricada</label><input id="prCant" type="number" value="0"/></div>
+      <div><label>Peso real promedio (g/u)</label><input id="prPeso" type="number" step="0.1" value="0"/></div>
+      <div class="flex items-end"><button class="btn btn-primary w-full" onclick="registrarProduccion()"><i class="fa-solid fa-plus"></i> Registrar</button></div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-      <div class="kpi"><div class="k-label">Cobrado MES con factura</div><div class="k-value" id="cobMesFact" style="color:#15803d">$0</div></div>
-      <div class="kpi"><div class="k-label">Cobrado MES sin factura</div><div class="k-value" id="cobMesNoFact">$0</div></div>
-      <div class="kpi"><div class="k-label">Cobrado AÑO con factura</div><div class="k-value" id="cobAnioFact" style="color:#15803d">$0</div></div>
-      <div class="kpi"><div class="k-label">Cobrado AÑO sin factura</div><div class="k-value" id="cobAnioNoFact">$0</div></div>
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-3">
+      <div class="kpi"><div class="k-label">Tubos del mes</div><div class="k-value" id="pmTubos">0</div></div>
+      <div class="kpi"><div class="k-label">kg de tubos (real)</div><div class="k-value" id="pmKgTubo">0</div></div>
+      <div class="kpi"><div class="k-label">kg cartón</div><div class="k-value" id="pmCarton">0</div></div>
+      <div class="kpi"><div class="k-label">kg adhesivo seco</div><div class="k-value" id="pmAdh">0</div></div>
+      <div class="kpi"><div class="k-label">Comprar pasta MD50</div><div class="k-value" id="pmCompP">0</div></div>
+      <div class="kpi"><div class="k-label">Costo fijo / kg</div><div class="k-value" id="pmCFKg">0</div></div>
     </div>
+    <div id="pmKgTuboInfo" style="font-size:11px;color:#64748b;text-align:center;margin-bottom:8px;"></div>
+    <div class="text-[11px] font-extrabold text-slate-700 uppercase mb-2 text-center">Necesidad de compra por formato (con merma)</div>
+    <table>
+      <thead><tr><th>Componente</th><th>kg a producir</th><th>% merma</th><th>kg a comprar</th></tr></thead>
+      <tbody id="prCompra"><tr><td colspan="4" class="empty">Sin producción registrada.</td></tr></tbody>
+    </table>
+    <div class="mt-3 text-[11px] font-extrabold text-slate-700 uppercase mb-2 text-center">Historial de producción</div>
+    <table>
+      <thead><tr><th>Fecha</th><th>OF / Presupuesto</th><th>Cantidad</th><th>Peso u.</th><th>kg totales</th><th style="width:50px"></th></tr></thead>
+      <tbody id="prHist"><tr><td colspan="6" class="empty">Sin registros.</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+  <section class="section" id="tab-finanzas">
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
+    <div class="kpi"><div class="k-label">Saldo total en bancos</div><div class="k-value" id="finSaldoTotal">$0</div></div>
+    <div class="kpi"><div class="k-label">eCheqs en cartera</div><div class="k-value" id="finEcheqCartera">$0</div></div>
+    <div class="kpi"><div class="k-label">Cuentas por cobrar</div><div class="k-value" id="finPorCobrar">$0</div></div>
+    <div class="kpi"><div class="k-label">Cuentas por pagar</div><div class="k-value" id="finPorPagar">$0</div></div>
+  </div>
+  <div class="tabs mb-3" id="finSubTabs">
+    <button class="tab active" data-fintab="bancos"><i class="fa-solid fa-building-columns"></i> Bancos</button>
+    <button class="tab" data-fintab="echeqs"><i class="fa-solid fa-money-check-dollar"></i> eCheqs</button>
+    <button class="tab" data-fintab="cobrar"><i class="fa-solid fa-hand-holding-dollar"></i> Por cobrar</button>
+    <button class="tab" data-fintab="pagar"><i class="fa-solid fa-file-invoice"></i> Por pagar</button>
+    <button class="tab" data-fintab="conciliacion"><i class="fa-solid fa-scale-balanced"></i> Conciliación</button>
+    <button class="tab" data-fintab="comprobantes" onclick="setTimeout(function(){ if(window.renderFinComprobantes) window.renderFinComprobantes(); }, 50)"><i class="fa-solid fa-file-invoice"></i> Comprobantes</button>
+  </div>
+
+  <div class="fin-sub" id="finsub-comprobantes">
     <div class="card">
       <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200">
         <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-file-invoice" style="color:#16a34a"></i> Facturas y Remitos</div>
@@ -884,12 +918,17 @@ table tbody tr:hover{background:#f8fafc}
   </div>
 
   <div class="fin-sub" id="finsub-cobrar" style="display:none">
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
       <div class="kpi"><div class="k-label">Total por cobrar</div><div class="k-value" id="cobTotal">$0</div></div>
+      <div class="kpi"><div class="k-label">Por cobrar c/IVA 21% (con factura)</div><div class="k-value" id="cobPend21" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Por cobrar s/IVA 0% (sin factura)</div><div class="k-value" id="cobPend0">$0</div></div>
       <div class="kpi"><div class="k-label">Vencido +30 días</div><div class="k-value" id="cobVencido" style="color:#b91c1c">$0</div></div>
-      <div class="kpi"><div class="k-label">FACTURADO MES (21%)</div><div class="k-value" id="cobMes21">$ 0,00</div></div>
-          <div class="kpi"><div class="k-label">NO FACTURADO MES (0%)</div><div class="k-value" id="cobMes0">$ 0,00</div></div>
-      <div class="kpi"><div class="k-label">Documentos con saldo</div><div class="k-value" id="cobClientes">0</div></div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+      <div class="kpi"><div class="k-label">Cobrado MES con factura</div><div class="k-value" id="cobMesFact" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado MES sin factura</div><div class="k-value" id="cobMesNoFact">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado AÑO con factura</div><div class="k-value" id="cobAnioFact" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado AÑO sin factura</div><div class="k-value" id="cobAnioNoFact">$0</div></div>
     </div>
     <div class="card">
       <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide mb-2 pb-2 border-b border-slate-200">Saldos por documento</div>
@@ -958,7 +997,7 @@ table tbody tr:hover{background:#f8fafc}
   </div>
 </section>
 
-<section class="section" id="tab-empleados">
+  <section class="section" id="tab-empleados">
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
     <div class="card">
       <div class="flex items-center justify-between mb-2">
