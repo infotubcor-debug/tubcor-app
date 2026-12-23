@@ -1150,17 +1150,24 @@ async function load(){
   if (!r.ok && r.status !== 304) throw new Error('Error ' + r.status);
   let data = null; try { data = await r.json(); } catch(_) { data = null; }
   if (!data || !data.state) throw new Error('Sin datos en la respuesta (' + r.status + ')');
+
   Object.keys(LS).forEach(k => {
-    STATE[k] = data.state[k] !== undefined ? data.state[k] : (Array.isArray(STATE[k]) ? [] : {});
-  if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
+    const val = data.state[k];
+    if (val !== undefined && val !== null) {
+      STATE[k] = val;
+    } else {
+      STATE[k] = Array.isArray(STATE[k]) ? [] : {};
+    }
   });
+  if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
+  if (!STATE.config || typeof STATE.config !== 'object') STATE.config = {};
+
   CURRENT_VERSION = data.version;
   if ($('logFleteInput')) $('logFleteInput').value = STATE.config.fletePalletBsAs || 230000;
   if ($('mktLiviano')) $('mktLiviano').value = STATE.config.precioMktLiviano || 2200;
   if ($('mktSemi')) $('mktSemi').value = STATE.config.precioMktSemi || 1800;
   if ($('mktPesado')) $('mktPesado').value = STATE.config.precioMktPesado || 1800;
-  
-  // --- FORZAR TEXTO DE OBSERVACIONES NUEVO ---
+
   if (!STATE.config.obsPresupuestoDefault || !STATE.config.obsPresupuestoDefault.includes("Plazo de entrega") || !STATE.config.obsPresupuestoDefault.includes("inversión única")) {
     STATE.config.obsPresupuestoDefault = "Condiciones comerciales:\n- Forma de pago: 50% de anticipo al confirmar el pedido, 50% contra retiro.\n- Descuento por pago adelantado: 5% sobre el subtotal neto (abonando el 100% antes de fabricar).\n- Aceptamos transferencia bancaria o efectivo.\n- El transporte y/o flete es a cargo del cliente. No realizamos despachos ni envíos.\n- El retiro es por planta: Camino Santa Bárbara 1448, CP 5014, Córdoba.\n- Plazo de entrega: 15 días hábiles desde la acreditación del anticipo.\n- Moldes a medida: La fabricación de moldes especiales para medidas fuera de línea representa una inversión única a cargo del cliente, la cual se abona al confirmar el pedido. Una vez fabricado, el molde queda en planta y no se volverá a cobrar para futuras producciones de la misma medida.\n- Precios expresados en pesos, netos + IVA.";
     if (typeof save === 'function') save(['config']);
@@ -1168,8 +1175,6 @@ async function load(){
   if (document.getElementById('obsPresupuesto') && !document.getElementById('obsPresupuesto').value) {
     document.getElementById('obsPresupuesto').value = STATE.config.obsPresupuestoDefault;
   }
-  // -------------------------------------------
-
   if (typeof cargarObsDefault === 'function') cargarObsDefault();
 }
 
@@ -5949,7 +5954,7 @@ function mostrarLogin(mensaje){
     } catch (e) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
-      toast('Error de conexión', 'err');
+      console.error('ERROR REAL EN LOGIN:', e); toast('Error real: ' + (e && e.message ? e.message : e), 'err');
     }
   }
   btn.onclick = intentarLogin;
@@ -6044,14 +6049,23 @@ function limpiarIngenieria(){
 }
 
 function arrancarApp(){
-  if (!$('bancoMovFecha').value) $('bancoMovFecha').value = today();
-  if (!$('prFecha').value) $('prFecha').value = today();
-  if (!$('recFecha').value) $('recFecha').value = today();
-  if (!$('pagoFecha').value) $('pagoFecha').value = today();
-  if (!$('heFecha').value) $('heFecha').value = today();
-  /* obs-presupuesto-default */
+  function _safe(fnName){
+    try {
+      const fn = window[fnName] || eval(fnName);
+      if (typeof fn === 'function') fn();
+    } catch(err) {
+      console.error('Error en arrancarApp -> ' + fnName + ':', err);
+    }
+  }
+  if ($('bancoMovFecha') && !$('bancoMovFecha').value) $('bancoMovFecha').value = today();
+  if ($('prFecha') && !$('prFecha').value) $('prFecha').value = today();
+  if ($('recFecha') && !$('recFecha').value) $('recFecha').value = today();
+  if ($('pagoFecha') && !$('pagoFecha').value) $('pagoFecha').value = today();
+  if ($('heFecha') && !$('heFecha').value) $('heFecha').value = today();
+
   if ($('obsPresupuesto')){
-    STATE.config.obsPresupuestoDefault = "Condiciones comerciales:\n- Forma de pago: 50% de anticipo al confirmar el pedido, 50% contra retiro.\n- Descuento por pago adelantado: 5% sobre el subtotal neto (abonando el 100% antes de fabricar).\n- Aceptamos transferencia bancaria o efectivo.\n- El transporte y/o flete es a cargo del cliente. No realizamos despachos ni env\u00edos.\n- El retiro es por planta: Camino Santa B\u00e1rbara 1448, CP 5014, C\u00f3rdoba.\n- Precios expresados en pesos, netos + IVA.";
+    STATE.config = STATE.config || {};
+    STATE.config.obsPresupuestoDefault = "Condiciones comerciales:\n- Forma de pago: 50% de anticipo al confirmar el pedido, 50% contra retiro.\n- Descuento por pago adelantado: 5% sobre el subtotal neto (abonando el 100% antes de fabricar).\n- Aceptamos transferencia bancaria o efectivo.\n- El transporte y/o flete es a cargo del cliente. No realizamos despachos ni envíos.\n- El retiro es por planta: Camino Santa Bárbara 1448, CP 5014, Córdoba.\n- Precios expresados en pesos, netos + IVA.";
     if (!$('obsPresupuesto').value.trim()) $('obsPresupuesto').value = STATE.config.obsPresupuestoDefault;
     if (!$('obsPresupuesto').__obsHooked){
       $('obsPresupuesto').addEventListener('input', function(){
@@ -6061,35 +6075,38 @@ function arrancarApp(){
       $('obsPresupuesto').__obsHooked = true;
     }
   }
-  $('calFactor').value = N(STATE.config.factorProceso).toFixed(3) || '1.000';
-  try { limpiarIngenieria(); } catch(_){} /* arrancarApp */
-  try { limpiarCalibrador(); } catch(_){} /* arrancarApp */
-  cargarSelectoresClientes();
-  cargarSelectoresBancos();
-  cargarProveedores();
-  renderPendientes();
-  renderPresupuestos();
-  renderOF();
-  renderProduccion();
-  renderFinanzas();
-  renderFinBancos();
-  renderFinEcheqs();
-  renderFinCobrar();
-  renderFinPagar();
-  renderFinConciliacion();
-  renderClientes();
-  renderEmpleados();
-  renderCalibrador();
-  try { renderTablasEspesores(); } catch(_){} /* hook-tabla-espesores */
-  try { recalcularFactoresPorSegmento(); } catch(_){} /* auto-recalcular */
-  try { renderSelectorRecetas(); } catch(_){} /* hook-recetas-arranque */
-  try { renderListaRecetas(); } catch(_){} /* hook-recetas-arranque */
-  recalcular();
-  calPrevia();
-  if (STATE.config.empleadoSeleccionadoId) seleccionarEmpleado(STATE.config.empleadoSeleccionadoId);
+  if ($('calFactor')) $('calFactor').value = N(STATE.config.factorProceso).toFixed(3) || '1.000';
+  _safe('limpiarIngenieria');
+  _safe('limpiarCalibrador');
+  _safe('cargarSelectoresClientes');
+  _safe('cargarSelectoresBancos');
+  _safe('cargarProveedores');
+  _safe('renderPendientes');
+  _safe('renderStockPendientes');
+  _safe('renderPresupuestos');
+  _safe('renderOF');
+  _safe('renderTotalesMesOF');
+  _safe('renderProduccion');
+  _safe('renderFinanzas');
+  _safe('renderFinBancos');
+  _safe('renderFinEcheqs');
+  _safe('renderFinCobrar');
+  _safe('renderFinPagar');
+  _safe('renderFinConciliacion');
+  _safe('renderFinComprobantes');
+  _safe('renderClientes');
+  _safe('renderEmpleados');
+  _safe('renderCalibrador');
+  _safe('renderTablasEspesores');
+  _safe('recalcularFactoresPorSegmento');
+  _safe('renderSelectorRecetas');
+  _safe('renderListaRecetas');
+  _safe('recalcular');
+  _safe('calPrevia');
+  if (STATE.config.empleadoSeleccionadoId) _safe(function(){ seleccionarEmpleado(STATE.config.empleadoSeleccionadoId); });
   const fp = N(STATE.config.factorProceso);
-  if (fp && fp !== 1) $('calFactorInfo').textContent = `Factor vigente: ${fp.toFixed(3)} (calibrado históricamente).`;
-  agregarHeaderUsuario();
+  if (fp && fp !== 1 && $('calFactorInfo')) $('calFactorInfo').textContent = 'Factor vigente: ' + fp.toFixed(3) + ' (calibrado históricamente).';
+  _safe('agregarHeaderUsuario');
   setInterval(checkForUpdates, 5000);
   window.addEventListener('focus', checkForUpdates);
 }
