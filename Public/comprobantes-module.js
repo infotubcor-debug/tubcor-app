@@ -1,4 +1,12 @@
 // ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) v3 — multi-ítem por remito =====
+
+window._comprobantesModalCSS = function(){
+  if (document.getElementById('compModalCSS')) return;
+  var st = document.createElement('style');
+  st.id = 'compModalCSS';
+  st.textContent = '#modalComprobantesBg input[type="checkbox"]{width:16px !important;min-width:16px !important;height:16px !important;padding:0 !important;margin:0 !important;border:1px solid #cbd5e1 !important;border-radius:3px !important;background:#fff !important;box-shadow:none !important;flex:0 0 auto !important;display:inline-block !important;} #modalComprobantesBg .compCheckRow{display:flex !important;align-items:center !important;justify-content:flex-start !important;gap:8px !important;text-align:left !important;margin-bottom:6px !important;font-size:11px !important;width:auto !important;cursor:pointer;} #modalComprobantesBg .compCheckRow input{margin-top:0 !important;}';
+  document.head.appendChild(st);
+};
 window._getUnidadesPres = function(p){
   return (p && p.items ? p.items : []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
 };
@@ -233,13 +241,18 @@ window._onCompRemCheckChange = function(presId){
     });
   });
   var lines = [];
-  Object.keys(byItem).forEach(function(k){
+  var keys = Object.keys(byItem);
+  keys.forEach(function(k){
     lines.push({ itemIdx: parseInt(k,10), cantidad: byItem[k] });
   });
   var totalCant = lines.reduce(function(s,L){ return s + L.cantidad; }, 0);
   var calc = window._calcImporteFacturaLines(p, lines);
   if ($('compFacCant')) $('compFacCant').value = totalCant;
   if ($('compFacImporte')) $('compFacImporte').value = calc.total.toFixed(2);
+  if (keys.length === 1 && $('compFacUnit')) {
+    var _it = p.items[parseInt(keys[0], 10)];
+    if (_it) $('compFacUnit').value = (N(_it.precioVentaUnitario) || 0).toFixed(2);
+  }
 };
 
 window._onCompFacItemChange = function(presId){
@@ -248,22 +261,45 @@ window._onCompFacItemChange = function(presId){
   var sel = $('compFacItem');
   if (!sel) return;
   if (sel.value === 'AUTO') {
+    if ($('compFacUnit')) $('compFacUnit').value = '';
     var checks = document.querySelectorAll('.compFacRemCheck:checked');
     if (checks.length) { window._onCompRemCheckChange(presId); }
     return;
   }
   var idx = parseInt(sel.value, 10);
   if (isNaN(idx) || !p.items || !p.items[idx]) return;
+  var it = p.items[idx];
+  var unit = N(it.precioVentaUnitario) || 0;
+  if ($('compFacUnit')) $('compFacUnit').value = unit ? unit.toFixed(2) : '';
   var remQ = window._getUnidadesRemitidasPorItem(p, idx);
   var facQ = window._getUnidadesFacturadasPorItem(p, idx);
   var pend = Math.max(0, remQ - facQ);
-  var cant = pend > 0 ? pend : (remQ || N(p.items[idx].cantidad) || 0);
+  var cant = pend > 0 ? pend : (remQ || N(it.cantidad) || 0);
   if ($('compFacCant')) $('compFacCant').value = cant;
-  var calc = window._calcImporteFacturaItem(p, idx, cant);
-  if ($('compFacImporte')) $('compFacImporte').value = calc.total.toFixed(2);
+  window._onCompFacUnitChange(presId);
+};
+
+window._recalcImporteFacturaConUnit = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var cant = parseInt($('compFacCant').value, 10) || 0;
+  var unit = N($('compFacUnit') ? $('compFacUnit').value : 0);
+  if (unit > 0 && cant > 0) {
+    var descPct = N(p.descuentoPct) || 0;
+    var ivaPct = p.ivaPct !== undefined ? N(p.ivaPct) : 21;
+    var total = cant * unit * (1 - descPct/100) * (1 + ivaPct/100);
+    if ($('compFacImporte')) $('compFacImporte').value = (Math.round(total*100)/100).toFixed(2);
+    return true;
+  }
+  return false;
+};
+
+window._onCompFacUnitChange = function(presId){
+  window._recalcImporteFacturaConUnit(presId);
 };
 
 window._onCompFacCantChange = function(presId){
+  if (window._recalcImporteFacturaConUnit(presId)) return;
   var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
   if (!p) return;
   var sel = $('compFacItem');
@@ -282,6 +318,7 @@ window.abrirModalComprobantes = function(presId){
   p.facturas = p.facturas || [];
   var old = document.getElementById('modalComprobantesBg');
   if (old) old.remove();
+  window._comprobantesModalCSS();
 
   var cantPres = window._getUnidadesPres(p);
   var cantRem = p.remitos.reduce(function(s,r){ return s + window._getRemitoTotalCant(p, r); }, 0);
@@ -366,9 +403,9 @@ window.abrirModalComprobantes = function(presId){
     var lines = window._getRemitoLineas(p, r);
     var totalQ = lines.reduce(function(s,L){ return s + L.cantidad; }, 0);
     var linesTxt = lines.map(function(L){ return 'Ø' + L.item.diametro + '×' + L.item.longitud + ' x ' + L.cantidad + 'u.'; }).join(', ');
-    return '<label style="display:block;margin-bottom:4px;font-size:11px;">' +
+    return '<label class="compCheckRow">' +
       '<input type="checkbox" class="compFacRemCheck" value="' + esc(r.numero) + '" onchange="window._onCompRemCheckChange(\'' + p.id + '\')"/> ' +
-      '<b>' + esc(r.numero) + '</b> (' + totalQ + ' u. · ' + esc(linesTxt) + ')</label>';
+      '<span><b>' + esc(r.numero) + '</b> (' + totalQ + ' u. · ' + esc(linesTxt) + ')</span></label>';
   }).join('') : '<span style="font-size:11px;color:#64748b;">No hay remitos cargados.</span>';
 
   var div = document.createElement('div');
@@ -411,14 +448,16 @@ window.abrirModalComprobantes = function(presId){
       '<div><label>Fecha</label><input id="compFacFecha" type="date" value="' + today() + '"/></div>' +
       '<div><label>Tubo / Concepto</label><select id="compFacItem" onchange="window._onCompFacItemChange(\'' + p.id + '\')">' + facItemOptions + '</select></div>' +
     '</div>' +
-    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:6px;">' +
       '<div><label>Cant. facturada (u.)</label><input id="compFacCant" type="number" value="' + porFacturar + '" oninput="window._onCompFacCantChange(\'' + p.id + '\')"/></div>' +
+      '<div><label>Precio unitario ($)</label><input id="compFacUnit" type="number" step="0.01" value="" placeholder="Auto" oninput="window._onCompFacUnitChange(\'' + p.id + '\')"/></div>' +
       '<div><label>Importe total</label><input id="compFacImporte" type="number" step="0.01" value="' + (Math.round(totalPres*100)/100) + '"/></div>' +
       '<div><label>CAE (opcional)</label><input id="compFacCae"/></div>' +
     '</div>' +
-    '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">' +
-      '<input id="compFacAnticipada" type="checkbox"/> <label for="compFacAnticipada" style="margin:0;font-size:11px;">Pago anticipado (no suma Producción hasta remito)</label>' +
-    '</div>' +
+    '<div style="font-size:10px;color:#64748b;margin-bottom:6px;">El precio unitario se completa al elegir un tubo. Podés editarlo (ej. 380.00) para que coincida con la factura.</div>' +
+    '<label class="compCheckRow" style="margin-bottom:8px;">' +
+      '<input id="compFacAnticipada" type="checkbox"/> <span>Pago anticipado (no suma Producción hasta remito)</span>' +
+    '</label>' +
     '<div style="margin-bottom:8px;"><label>Remitos asociados a esta factura (tildalos para calcular el importe)</label><div style="margin-top:4px;">' + remChecks + '</div></div>' +
     '<button class="btn btn-primary btn-sm" onclick="guardarFacturaComprobante(\'' + p.id + '\')"><i class="fa-solid fa-plus"></i> Guardar Factura</button>' +
   '</div>';
@@ -497,9 +536,10 @@ window.guardarFacturaComprobante = function(presId){
   if (facItemVal !== 'AUTO') {
     var idx = parseInt(facItemVal, 10);
     if (!isNaN(idx) && p.items && p.items[idx]) {
+      var _unitUI = N($('compFacUnit') ? $('compFacUnit').value : 0);
       itemsBreakdown.push({
         itemIdx: idx, cantidad: cant,
-        precioUnitario: N(p.items[idx].precioVentaUnitario) || 0,
+        precioUnitario: _unitUI > 0 ? _unitUI : (N(p.items[idx].precioVentaUnitario) || 0),
         descripcion: window._getItemDesc(p.items[idx])
       });
     }
