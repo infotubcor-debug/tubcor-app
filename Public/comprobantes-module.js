@@ -1,5 +1,4 @@
-// ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) v3 — multi-ítem por remito =====
-
+// ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) v4 =====
 window._comprobantesModalCSS = function(){
   if (document.getElementById('compModalCSS')) return;
   var st = document.createElement('style');
@@ -7,6 +6,7 @@ window._comprobantesModalCSS = function(){
   st.textContent = '#modalComprobantesBg input[type="checkbox"]{width:16px !important;min-width:16px !important;height:16px !important;padding:0 !important;margin:0 !important;border:1px solid #cbd5e1 !important;border-radius:3px !important;background:#fff !important;box-shadow:none !important;flex:0 0 auto !important;display:inline-block !important;} #modalComprobantesBg .compCheckRow{display:flex !important;align-items:center !important;justify-content:flex-start !important;gap:8px !important;text-align:left !important;margin-bottom:6px !important;font-size:11px !important;width:auto !important;cursor:pointer;} #modalComprobantesBg .compCheckRow input{margin-top:0 !important;}';
   document.head.appendChild(st);
 };
+
 window._getUnidadesPres = function(p){
   return (p && p.items ? p.items : []).reduce(function(s,x){ return s + (N(x.cantidad) || 0); }, 0);
 };
@@ -16,6 +16,32 @@ window._getItemDesc = function(it){
   var col = (it.colorPrinc ? ' ' + it.colorPrinc : '');
   var esp = (it.espesor ? ' · Esp ' + N(it.espesor).toFixed(2) + 'mm' : '');
   return 'Ø' + it.diametro + ' × ' + it.longitud + ' mm' + col + esp;
+};
+
+window._getDescPct = function(p, isAnticipada){
+  if (!p) return 0;
+  var base = N(p.descuentoPct) || 0;
+  if (isAnticipada) return base > 0 ? base : 5;
+  return base;
+};
+
+window._getTotalPresupuesto = function(p, isAnticipada){
+  var subtotalBase = (p.items || []).reduce(function(s,x){ return s + (N(x.precioVentaTotal) || 0); }, 0);
+  var ivaPct = p.ivaPct !== undefined ? N(p.ivaPct) : 21;
+  var descPct = window._getDescPct(p, isAnticipada);
+  var descMonto = subtotalBase * (descPct / 100);
+  var subConDesc = subtotalBase - descMonto;
+  var ivaMonto = subConDesc * (ivaPct / 100);
+  var total = subConDesc + ivaMonto;
+  return {
+    subtotalBase: Math.round(subtotalBase * 100) / 100,
+    descPct: descPct,
+    ivaPct: ivaPct,
+    descMonto: Math.round(descMonto * 100) / 100,
+    subConDesc: Math.round(subConDesc * 100) / 100,
+    ivaMonto: Math.round(ivaMonto * 100) / 100,
+    total: Math.round(total * 100) / 100
+  };
 };
 
 window._getRemitoLineas = function(p, r){
@@ -116,15 +142,15 @@ window.obtenerTotalFacturadoPres = function(p){
   return s > 0 ? s : null;
 };
 
-window._calcImporteFacturaLines = function(p, lines){
+window._calcImporteFacturaLines = function(p, lines, descPctOverride){
   var subtotal = 0;
   lines.forEach(function(L){
     var it = p.items[L.itemIdx];
     if (!it) return;
     subtotal += (N(L.cantidad)||0) * (N(it.precioVentaUnitario)||0);
   });
-  var descPct = N(p.descuentoPct) || 0;
   var ivaPct = p.ivaPct !== undefined ? N(p.ivaPct) : 21;
+  var descPct = descPctOverride !== undefined ? N(descPctOverride) : (N(p.descuentoPct) || 0);
   var descMonto = subtotal * (descPct/100);
   var subConDesc = subtotal - descMonto;
   var ivaMonto = subConDesc * (ivaPct/100);
@@ -146,7 +172,6 @@ window.sincronizarProduccionRemitos = function(p){
   if (!p) return;
   var rems = p.remitos || [];
   if (!rems.length) return;
-
   var remByItem = {};
   rems.forEach(function(r){
     var lines = window._getRemitoLineas(p, r);
@@ -154,7 +179,6 @@ window.sincronizarProduccionRemitos = function(p){
       if (L.cantidad > 0) remByItem[L.itemIdx] = (remByItem[L.itemIdx] || 0) + L.cantidad;
     });
   });
-
   var prodByItem = {};
   var prods = (STATE.produccion || []).filter(function(x){ return x.ofId === p.id; });
   prods.forEach(function(pr){
@@ -167,7 +191,6 @@ window.sincronizarProduccionRemitos = function(p){
       if (idx !== -1) prodByItem[idx] = (prodByItem[idx] || 0) + (N(pi.cantFab) || 0);
     });
   });
-
   var entries = [];
   Object.keys(remByItem).forEach(function(k){
     var idx = parseInt(k,10);
@@ -177,7 +200,6 @@ window.sincronizarProduccionRemitos = function(p){
     if (diff > 0.01) entries.push({ idx: idx, cant: diff });
   });
   if (!entries.length) return;
-
   var mappedItems = [];
   var totalCant = 0, sumPeso = 0;
   entries.forEach(function(en){
@@ -226,32 +248,67 @@ window._setCompRemQty = function(presId, idx){
   if (el) el.value = disp;
 };
 
+window._restaurarValoresFacturaDefault = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var anticipada = $('compFacAnticipada') ? $('compFacAnticipada').checked : false;
+  var cantPres = window._getUnidadesPres(p);
+  var cantFact = window._getUnidadesFacturadas(p);
+  var impFact = window._getImporteFacturado(p);
+  var tot = window._getTotalPresupuesto(p, anticipada);
+  var pend = Math.max(0, tot.total - impFact);
+  if ($('compFacItem')) $('compFacItem').value = 'AUTO';
+  if ($('compFacUnit')) $('compFacUnit').value = '';
+  if ($('compFacCant')) $('compFacCant').value = Math.max(0, cantPres - cantFact);
+  if ($('compFacImporte')) $('compFacImporte').value = pend.toFixed(2);
+};
+
+window._onCompFacAnticipadaChange = function(presId){
+  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
+  if (!p) return;
+  var chk = $('compFacAnticipada');
+  if (!chk) return;
+  if (chk.checked) {
+    document.querySelectorAll('.compFacRemCheck').forEach(function(c){ c.checked = false; });
+  }
+  window._restaurarValoresFacturaDefault(presId);
+};
+
 window._onCompRemCheckChange = function(presId){
   var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
   if (!p) return;
   var checks = document.querySelectorAll('.compFacRemCheck:checked');
-  if (!checks.length) return;
-  var byItem = {};
-  checks.forEach(function(ch){
-    var r = (p.remitos || []).find(function(x){ return x.numero === ch.value; });
-    if (!r) return;
-    var lines = window._getRemitoLineas(p, r);
-    lines.forEach(function(L){
-      byItem[L.itemIdx] = (byItem[L.itemIdx] || 0) + L.cantidad;
+  if (checks.length > 0) {
+    if ($('compFacAnticipada') && $('compFacAnticipada').checked) {
+      $('compFacAnticipada').checked = false;
+    }
+    var byItem = {};
+    checks.forEach(function(ch){
+      var r = (p.remitos || []).find(function(x){ return x.numero === ch.value; });
+      if (!r) return;
+      var lines = window._getRemitoLineas(p, r);
+      lines.forEach(function(L){
+        byItem[L.itemIdx] = (byItem[L.itemIdx] || 0) + L.cantidad;
+      });
     });
-  });
-  var lines = [];
-  var keys = Object.keys(byItem);
-  keys.forEach(function(k){
-    lines.push({ itemIdx: parseInt(k,10), cantidad: byItem[k] });
-  });
-  var totalCant = lines.reduce(function(s,L){ return s + L.cantidad; }, 0);
-  var calc = window._calcImporteFacturaLines(p, lines);
-  if ($('compFacCant')) $('compFacCant').value = totalCant;
-  if ($('compFacImporte')) $('compFacImporte').value = calc.total.toFixed(2);
-  if (keys.length === 1 && $('compFacUnit')) {
-    var _it = p.items[parseInt(keys[0], 10)];
-    if (_it) $('compFacUnit').value = (N(_it.precioVentaUnitario) || 0).toFixed(2);
+    var lines = [];
+    var keys = Object.keys(byItem);
+    keys.forEach(function(k){ lines.push({ itemIdx: parseInt(k,10), cantidad: byItem[k] }); });
+    var totalCant = lines.reduce(function(s,L){ return s + L.cantidad; }, 0);
+    var calc = window._calcImporteFacturaLines(p, lines, window._getDescPct(p, false));
+    if ($('compFacCant')) $('compFacCant').value = totalCant;
+    if ($('compFacImporte')) $('compFacImporte').value = calc.total.toFixed(2);
+    if ($('compFacItem')) $('compFacItem').value = 'AUTO';
+    if ($('compFacUnit')) {
+      if (keys.length === 1) {
+        var _it = p.items[parseInt(keys[0], 10)];
+        $('compFacUnit').value = _it ? (N(_it.precioVentaUnitario) || 0).toFixed(2) : '';
+      } else {
+        $('compFacUnit').value = '';
+      }
+    }
+  } else {
+    window._restaurarValoresFacturaDefault(presId);
   }
 };
 
@@ -261,10 +318,12 @@ window._onCompFacItemChange = function(presId){
   var sel = $('compFacItem');
   if (!sel) return;
   if (sel.value === 'AUTO') {
-    if ($('compFacUnit')) $('compFacUnit').value = '';
-    var checks = document.querySelectorAll('.compFacRemCheck:checked');
-    if (checks.length) { window._onCompRemCheckChange(presId); }
+    window._onCompRemCheckChange(presId);
     return;
+  }
+  document.querySelectorAll('.compFacRemCheck').forEach(function(c){ c.checked = false; });
+  if ($('compFacAnticipada') && $('compFacAnticipada').checked) {
+    $('compFacAnticipada').checked = false;
   }
   var idx = parseInt(sel.value, 10);
   if (isNaN(idx) || !p.items || !p.items[idx]) return;
@@ -276,39 +335,50 @@ window._onCompFacItemChange = function(presId){
   var pend = Math.max(0, remQ - facQ);
   var cant = pend > 0 ? pend : (remQ || N(it.cantidad) || 0);
   if ($('compFacCant')) $('compFacCant').value = cant;
-  window._onCompFacUnitChange(presId);
-};
-
-window._recalcImporteFacturaConUnit = function(presId){
-  var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
-  if (!p) return;
-  var cant = parseInt($('compFacCant').value, 10) || 0;
-  var unit = N($('compFacUnit') ? $('compFacUnit').value : 0);
-  if (unit > 0 && cant > 0) {
-    var descPct = N(p.descuentoPct) || 0;
-    var ivaPct = p.ivaPct !== undefined ? N(p.ivaPct) : 21;
-    var total = cant * unit * (1 - descPct/100) * (1 + ivaPct/100);
-    if ($('compFacImporte')) $('compFacImporte').value = (Math.round(total*100)/100).toFixed(2);
-    return true;
-  }
-  return false;
+  window._onCompFacCantChange(presId);
 };
 
 window._onCompFacUnitChange = function(presId){
-  window._recalcImporteFacturaConUnit(presId);
+  window._onCompFacCantChange(presId);
 };
 
 window._onCompFacCantChange = function(presId){
-  if (window._recalcImporteFacturaConUnit(presId)) return;
   var p = (STATE.presupuestos || []).find(function(x){ return x.id === presId; });
   if (!p) return;
+  var anticipada = $('compFacAnticipada') ? $('compFacAnticipada').checked : false;
+  var cant = parseInt($('compFacCant') ? $('compFacCant').value : 0, 10) || 0;
+  var unit = N($('compFacUnit') ? $('compFacUnit').value : 0);
   var sel = $('compFacItem');
-  if (!sel || sel.value === 'AUTO') return;
-  var idx = parseInt(sel.value, 10);
-  if (isNaN(idx) || !p.items || !p.items[idx]) return;
-  var cant = parseInt($('compFacCant').value, 10) || 0;
-  var calc = window._calcImporteFacturaItem(p, idx, cant);
-  if ($('compFacImporte')) $('compFacImporte').value = calc.total.toFixed(2);
+  var selVal = sel ? sel.value : 'AUTO';
+  var ivaPct = p.ivaPct !== undefined ? N(p.ivaPct) : 21;
+  var descPct = window._getDescPct(p, anticipada);
+
+  if (selVal !== 'AUTO') {
+    var idx = parseInt(selVal, 10);
+    if (!isNaN(idx) && p.items && p.items[idx]) {
+      var u = unit > 0 ? unit : (N(p.items[idx].precioVentaUnitario) || 0);
+      var tot = cant * u * (1 - descPct/100) * (1 + ivaPct/100);
+      if ($('compFacImporte')) $('compFacImporte').value = (Math.round(tot*100)/100).toFixed(2);
+      return;
+    }
+  }
+
+  if (unit > 0 && cant > 0) {
+    var tot2 = cant * unit * (1 - descPct/100) * (1 + ivaPct/100);
+    if ($('compFacImporte')) $('compFacImporte').value = (Math.round(tot2*100)/100).toFixed(2);
+    return;
+  }
+
+  var cantPres = window._getUnidadesPres(p);
+  if (cantPres > 0 && cant > 0) {
+    var totPres = window._getTotalPresupuesto(p, anticipada);
+    var prop = totPres.total * (cant / cantPres);
+    if (anticipada) {
+      var impFact = window._getImporteFacturado(p);
+      prop = Math.max(0, totPres.total - impFact);
+    }
+    if ($('compFacImporte')) $('compFacImporte').value = (Math.round(prop*100)/100).toFixed(2);
+  }
 };
 
 window.abrirModalComprobantes = function(presId){
@@ -327,10 +397,9 @@ window.abrirModalComprobantes = function(presId){
   var impFact = window._getImporteFacturado(p);
   var porFacturar = Math.max(0, cantPres - cantFact);
 
-  var subtotalBase = (p.items || []).reduce(function(s,x){ return s + N(x.precioVentaTotal); }, 0);
-  var ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-  var descPct = p.descuentoPct || 0;
-  var totalPres = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
+  var totBase = window._getTotalPresupuesto(p, false);
+  var totAntic = window._getTotalPresupuesto(p, true);
+  var pendBase = Math.max(0, totBase.total - impFact);
 
   var resumenItemsHtml = '';
   if ((p.items || []).length) {
@@ -412,7 +481,7 @@ window.abrirModalComprobantes = function(presId){
   div.id = 'modalComprobantesBg';
   div.className = 'modal-bg';
   div.style.zIndex = '9998';
-  div.innerHTML = '<div class="modal" style="width: 900px; max-width: 96vw; max-height: 92vh; overflow:auto;">' +
+  div.innerHTML = '<div class="modal" style="width: 920px; max-width: 96vw; max-height: 92vh; overflow:auto;">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
       '<div><div style="font-size:15px;font-weight:800;color:#0f172a;">Comprobantes · ' + esc(p.numero) + ' / ' + esc(p.ordenNumero||'') + '</div>' +
       '<div style="font-size:11px;color:#64748b;">' + esc(p.clienteRazonSocial) + '</div></div>' +
@@ -441,6 +510,12 @@ window.abrirModalComprobantes = function(presId){
     '<button class="btn btn-primary btn-sm" onclick="guardarRemitoComprobante(\'' + p.id + '\')"><i class="fa-solid fa-plus"></i> Agregar Remito (sincroniza Producción)</button>' +
     '<div style="border-top:1px solid #e2e8f0;margin:14px 0 10px;"></div>' +
     '<div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:4px;">FACTURAS (A / B · parciales o totales)</div>' +
+    '<div style="font-size:11px;color:#475569;margin-bottom:6px;background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;">' +
+      '<b>Total presupuesto:</b> ' + money(totBase.total) +
+      ' &nbsp;·&nbsp; <b>Con 5% anticipo:</b> ' + money(totAntic.total) +
+      ' &nbsp;·&nbsp; <b>Ya facturado:</b> ' + money(impFact) +
+      ' &nbsp;·&nbsp; <b>Pendiente base:</b> ' + money(pendBase) +
+    '</div>' +
     '<table class="paper-table" style="margin-bottom:6px;"><thead><tr><th>Factura</th><th>Fecha</th><th>Detalle / Cant.</th><th class="num">Importe</th><th>Remitos / Tipo</th><th></th></tr></thead><tbody>' + facHtml + '</tbody></table>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:6px;margin-bottom:8px;">' +
       '<div><label>Tipo</label><select id="compFacTipo"><option value="A">Factura A</option><option value="B">Factura B</option></select></div>' +
@@ -451,12 +526,12 @@ window.abrirModalComprobantes = function(presId){
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:6px;">' +
       '<div><label>Cant. facturada (u.)</label><input id="compFacCant" type="number" value="' + porFacturar + '" oninput="window._onCompFacCantChange(\'' + p.id + '\')"/></div>' +
       '<div><label>Precio unitario ($)</label><input id="compFacUnit" type="number" step="0.01" value="" placeholder="Auto" oninput="window._onCompFacUnitChange(\'' + p.id + '\')"/></div>' +
-      '<div><label>Importe total</label><input id="compFacImporte" type="number" step="0.01" value="' + (Math.round(totalPres*100)/100) + '"/></div>' +
+      '<div><label>Importe total</label><input id="compFacImporte" type="number" step="0.01" value="' + pendBase.toFixed(2) + '"/></div>' +
       '<div><label>CAE (opcional)</label><input id="compFacCae"/></div>' +
     '</div>' +
-    '<div style="font-size:10px;color:#64748b;margin-bottom:6px;">El precio unitario se completa al elegir un tubo. Podés editarlo (ej. 380.00) para que coincida con la factura.</div>' +
+    '<div style="font-size:10px;color:#64748b;margin-bottom:6px;">Al tildar Pago Anticipado se aplica 5% de descuento (si el presupuesto no tiene otro descuento) y se resta lo ya facturado.</div>' +
     '<label class="compCheckRow" style="margin-bottom:8px;">' +
-      '<input id="compFacAnticipada" type="checkbox"/> <span>Pago anticipado (no suma Producción hasta remito)</span>' +
+      '<input id="compFacAnticipada" type="checkbox" onchange="window._onCompFacAnticipadaChange(\'' + p.id + '\')"/> <span>Pago anticipado (no suma Producción hasta remito y aplica 5% desc.)</span>' +
     '</label>' +
     '<div style="margin-bottom:8px;"><label>Remitos asociados a esta factura (tildalos para calcular el importe)</label><div style="margin-top:4px;">' + remChecks + '</div></div>' +
     '<button class="btn btn-primary btn-sm" onclick="guardarFacturaComprobante(\'' + p.id + '\')"><i class="fa-solid fa-plus"></i> Guardar Factura</button>' +
@@ -526,7 +601,7 @@ window.guardarFacturaComprobante = function(presId){
   var cant = parseInt($('compFacCant').value, 10) || 0;
   var importe = N($('compFacImporte').value);
   var cae = ($('compFacCae').value || '').trim();
-  var anticipada = $('compFacAnticipada').checked;
+  var anticipada = $('compFacAnticipada') ? $('compFacAnticipada').checked : false;
   var rems = [];
   document.querySelectorAll('.compFacRemCheck:checked').forEach(function(ch){ rems.push(ch.value); });
   if (!nro) return toast('Ingresá número de factura', 'err');
@@ -561,6 +636,21 @@ window.guardarFacturaComprobante = function(presId){
         precioUnitario: N(it.precioVentaUnitario) || 0,
         descripcion: window._getItemDesc(it)
       });
+    });
+  } else if (cant > 0 && (p.items || []).length) {
+    var cantPres = window._getUnidadesPres(p) || 1;
+    var restCant = cant;
+    (p.items || []).forEach(function(it, idx3){
+      var share = Math.round(cant * ((N(it.cantidad) || 0) / cantPres));
+      if (idx3 === p.items.length - 1) share = restCant;
+      if (share > 0) {
+        itemsBreakdown.push({
+          itemIdx: idx3, cantidad: share,
+          precioUnitario: N(it.precioVentaUnitario) || 0,
+          descripcion: window._getItemDesc(it)
+        });
+        restCant -= share;
+      }
     });
   }
 
