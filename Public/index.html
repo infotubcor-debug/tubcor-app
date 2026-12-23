@@ -787,52 +787,18 @@ table tbody tr:hover{background:#f8fafc}
       <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-boxes-stacked" style="color:#16a34a"></i> Registro de producción mensual</div>
       <div class="text-[11px] text-slate-500">Los kg de cartón a comprar se calculan sobre los tubos efectivamente fabricados.</div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
-      <div><label>Fecha</label><input id="prFecha" type="date"/></div>
-      <div><label>Presupuesto / OF</label><select id="prOF"></select></div>
-      <div><label>Cantidad fabricada</label><input id="prCant" type="number" value="0"/></div>
-      <div><label>Peso real promedio (g/u)</label><input id="prPeso" type="number" step="0.1" value="0"/></div>
-      <div class="flex items-end"><button class="btn btn-primary w-full" onclick="registrarProduccion()"><i class="fa-solid fa-plus"></i> Registrar</button></div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+      <div class="kpi"><div class="k-label">Total por cobrar</div><div class="k-value" id="cobTotal">$0</div></div>
+      <div class="kpi"><div class="k-label">Por cobrar c/IVA 21% (con factura)</div><div class="k-value" id="cobPend21" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Por cobrar s/IVA 0% (sin factura)</div><div class="k-value" id="cobPend0">$0</div></div>
+      <div class="kpi"><div class="k-label">Vencido +30 días</div><div class="k-value" id="cobVencido" style="color:#b91c1c">$0</div></div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-3">
-      <div class="kpi"><div class="k-label">Tubos del mes</div><div class="k-value" id="pmTubos">0</div></div>
-      <div class="kpi"><div class="k-label">kg de tubos (real)</div><div class="k-value" id="pmKgTubo">0</div></div>
-      <div class="kpi"><div class="k-label">kg cartón</div><div class="k-value" id="pmCarton">0</div></div>
-      <div class="kpi"><div class="k-label">kg adhesivo seco</div><div class="k-value" id="pmAdh">0</div></div>
-      <div class="kpi"><div class="k-label">Comprar pasta MD50</div><div class="k-value" id="pmCompP">0</div></div>
-      <div class="kpi"><div class="k-label">Costo fijo / kg</div><div class="k-value" id="pmCFKg">0</div></div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
+      <div class="kpi"><div class="k-label">Cobrado MES con factura</div><div class="k-value" id="cobMesFact" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado MES sin factura</div><div class="k-value" id="cobMesNoFact">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado AÑO con factura</div><div class="k-value" id="cobAnioFact" style="color:#15803d">$0</div></div>
+      <div class="kpi"><div class="k-label">Cobrado AÑO sin factura</div><div class="k-value" id="cobAnioNoFact">$0</div></div>
     </div>
-    <div id="pmKgTuboInfo" style="font-size:11px;color:#64748b;text-align:center;margin-bottom:8px;"></div>
-    <div class="text-[11px] font-extrabold text-slate-700 uppercase mb-2 text-center">Necesidad de compra por formato (con merma)</div>
-    <table>
-      <thead><tr><th>Componente</th><th>kg a producir</th><th>% merma</th><th>kg a comprar</th></tr></thead>
-      <tbody id="prCompra"><tr><td colspan="4" class="empty">Sin producción registrada.</td></tr></tbody>
-    </table>
-    <div class="mt-3 text-[11px] font-extrabold text-slate-700 uppercase mb-2 text-center">Historial de producción</div>
-    <table>
-      <thead><tr><th>Fecha</th><th>OF / Presupuesto</th><th>Cantidad</th><th>Peso u.</th><th>kg totales</th><th style="width:50px"></th></tr></thead>
-      <tbody id="prHist"><tr><td colspan="6" class="empty">Sin registros.</td></tr></tbody>
-    </table>
-  </div>
-</section>
-
-<section class="section" id="tab-finanzas">
-  <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
-    <div class="kpi"><div class="k-label">Saldo total en bancos</div><div class="k-value" id="finSaldoTotal">$0</div></div>
-    <div class="kpi"><div class="k-label">eCheqs en cartera</div><div class="k-value" id="finEcheqCartera">$0</div></div>
-    <div class="kpi"><div class="k-label">Cuentas por cobrar</div><div class="k-value" id="finPorCobrar">$0</div></div>
-    <div class="kpi"><div class="k-label">Cuentas por pagar</div><div class="k-value" id="finPorPagar">$0</div></div>
-  </div>
-  <div class="tabs mb-3" id="finSubTabs">
-    <button class="tab active" data-fintab="bancos"><i class="fa-solid fa-building-columns"></i> Bancos</button>
-    <button class="tab" data-fintab="echeqs"><i class="fa-solid fa-money-check-dollar"></i> eCheqs</button>
-    <button class="tab" data-fintab="cobrar"><i class="fa-solid fa-hand-holding-dollar"></i> Por cobrar</button>
-    <button class="tab" data-fintab="pagar"><i class="fa-solid fa-file-invoice"></i> Por pagar</button>
-    <button class="tab" data-fintab="conciliacion"><i class="fa-solid fa-scale-balanced"></i> Conciliación</button>
-    <button class="tab" data-fintab="comprobantes" onclick="setTimeout(function(){ if(window.renderFinComprobantes) window.renderFinComprobantes(); }, 50)"><i class="fa-solid fa-file-invoice"></i> Comprobantes</button>
-  </div>
-
-  <div class="fin-sub" id="finsub-comprobantes">
     <div class="card">
       <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200">
         <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide"><i class="fa-solid fa-file-invoice" style="color:#16a34a"></i> Facturas y Remitos</div>
@@ -5089,78 +5055,101 @@ function renderFinEcheqs(){
 }
 function renderFinCobrar(){
   const hoy = new Date();
-  let total = 0, vencido = 0, count = 0;
-  const rows = [];
+  const anioActual = today().slice(0,4);
   const mesActualKey = today().slice(0,7);
-  let facturadoMes21 = 0;
-  let facturadoMes0 = 0;
 
-  // 1) FACTURADO MES (21%): solo facturas reales del mes actual y presupuestos con IVA 21%
-  (STATE.presupuestos || []).forEach(function(p){
-    if (p.esStock) return;
-    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-    const facts = p.facturas || [];
-    if (ivaPct === 21) {
-      facts.forEach(function(f){
-        const fMes = (f.fecha || p.fecha || '').slice(0,7);
-        if (fMes === mesActualKey) {
-          facturadoMes21 += N(f.importe) || 0;
-        }
-      });
-    }
-  });
+  let total = 0, vencido = 0, totalPend21 = 0, totalPend0 = 0, count = 0;
+  let cobMesFact = 0, cobMesNoFact = 0, cobAnioFact = 0, cobAnioNoFact = 0;
+  const rows = [];
+  const presMap = {};
+  (STATE.presupuestos || []).forEach(p => { presMap[p.id] = p; });
 
-  // 2) NO FACTURADO MES (0%): presupuestos del mes con IVA distinto de 21 y que aún no tengan factura (o saldo sin facturar)
-  (STATE.presupuestos || []).forEach(function(p){
-    if (p.esStock) return;
-    const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
-    if (ivaPct === 21) return;
-    if ((p.fecha || '').slice(0,7) !== mesActualKey) return;
-    const descPct = p.descuentoPct || 0;
-    const subtotalBase = (p.items || []).reduce(function(s,x){ return s + N(x.precioVentaTotal); }, 0);
-    const totalDoc = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
-    const facts = p.facturas || [];
-    const totalFact = facts.reduce(function(s,f){ return s + (N(f.importe) || 0); }, 0);
-    const noFact = Math.max(0, totalDoc - totalFact);
-    if (noFact > 0.10) facturadoMes0 += noFact;
-  });
-  STATE.presupuestos.filter(p => !p.archivado).forEach(p=>{
+  // 1) Saldos por documento (Por Cobrar separado por IVA 21% / 0%)
+  STATE.presupuestos.filter(p => !p.archivado && !p.esStock).forEach(p => {
     const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
     const descPct = p.descuentoPct || 0;
-    const subtotalBase = p.items.reduce((s,x)=>s+N(x.precioVentaTotal), 0);
-    const _totFact = (typeof window.obtenerTotalFacturadoPres === "function") ? window.obtenerTotalFacturadoPres(p) : null;
-  const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
+    const subtotalBase = (p.items || []).reduce((s,x) => s + N(x.precioVentaTotal), 0);
+    const _totFact = (typeof window.obtenerTotalFacturadoPres === 'function') ? window.obtenerTotalFacturadoPres(p) : null;
+    const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
     const cob = cobradoDocumento(p.id);
     const pend = Math.max(0, totalDoc - cob);
-    if (pend > 0.10){
+    if (pend > 0.10) {
       const fd = new Date(p.fecha);
       const dias = Math.ceil((hoy - fd) / 86400000);
       total += pend;
+      if (ivaPct === 21) totalPend21 += pend; else totalPend0 += pend;
       if (dias > 30) vencido += pend;
       count++;
       rows.push({ p, totalDoc, cob, pend, dias });
     }
-    });
-  $('cobTotal').textContent = money(total);
-  $('cobVencido').textContent = money(vencido);
-  if ($('cobMes21')) $('cobMes21').textContent = money(facturadoMes21);
-       if ($('cobMes0')) $('cobMes0').textContent = money(facturadoMes0);
-  $('cobClientes').textContent = count;
+  });
+
+  // 2) Efectivamente Cobrado (por fecha de pago y por si el presupuesto tiene factura cargada)
+  // 2a) Movimientos bancarios directos (transferencia / efectivo), excluyendo los generados por acreditación de eCheq
+  (STATE.movBancos || []).forEach(m => {
+    if (m.tipo !== 'ingreso' || m.echeqId) return;
+    const p = presMap[m.presupuestoId];
+    if (!p || p.esStock) return;
+    const fecha = m.fecha || '';
+    const tieneFact = (p.facturas && p.facturas.length > 0);
+    const imp = N(m.importe) || 0;
+    if (fecha.slice(0,7) === mesActualKey) {
+      if (tieneFact) cobMesFact += imp; else cobMesNoFact += imp;
+    }
+    if (fecha.slice(0,4) === anioActual) {
+      if (tieneFact) cobAnioFact += imp; else cobAnioNoFact += imp;
+    }
+  });
+
+  // 2b) eCheqs vinculados a presupuestos (cuentan como cobro al recibirse)
+  (STATE.echeqs || []).forEach(e => {
+    const p = presMap[e.presupuestoId];
+    if (!p || p.esStock) return;
+    const fecha = e.emision || e.fecha || e.fechaDeposito || e.vencimiento || today();
+    const tieneFact = (p.facturas && p.facturas.length > 0);
+    const imp = N(e.importe) || 0;
+    if (fecha.slice(0,7) === mesActualKey) {
+      if (tieneFact) cobMesFact += imp; else cobMesNoFact += imp;
+    }
+    if (fecha.slice(0,4) === anioActual) {
+      if (tieneFact) cobAnioFact += imp; else cobAnioNoFact += imp;
+    }
+  });
+
+  // Pintar KPIs
+  if ($('cobTotal')) $('cobTotal').textContent = money(total);
+  if ($('cobVencido')) $('cobVencido').textContent = money(vencido);
+  if ($('cobPend21')) $('cobPend21').textContent = money(totalPend21);
+  if ($('cobPend0')) $('cobPend0').textContent = money(totalPend0);
+  if ($('cobMesFact')) $('cobMesFact').textContent = money(cobMesFact);
+  if ($('cobMesNoFact')) $('cobMesNoFact').textContent = money(cobMesNoFact);
+  if ($('cobAnioFact')) $('cobAnioFact').textContent = money(cobAnioFact);
+  if ($('cobAnioNoFact')) $('cobAnioNoFact').textContent = money(cobAnioNoFact);
+  if ($('cobClientes')) $('cobClientes').textContent = count;
+
+  // Tabla de saldos por documento
   const tb = $('cobLista');
-  tb.innerHTML = rows.length ? rows.map(r=>`<tr>
-    <td><b>${esc(r.p.numero)}</b>${(r.p.facturas && r.p.facturas.length) ? '<br/><span class="badge badge-green" style="font-size:9px">Fact. ' + esc(r.p.facturas[r.p.facturas.length-1].tipo + ' ' + r.p.facturas[r.p.facturas.length-1].numero) + '</span>' : ''}${(r.p.remitos && r.p.remitos.length) ? '<br/><span class="badge badge-blue" style="font-size:9px">' + r.p.remitos.length + ' rem.</span>' : ''}</td>
-    <td>${esc(r.p.clienteRazonSocial)}</td>
-    <td>${formatoFecha(r.p.fecha)}${r.dias > 30 ? ` <span class="badge badge-red">${r.dias}d</span>` : ''}</td>
-    <td>${money(r.totalDoc)}</td>
-    <td>${money(r.cob)}</td>
-    <td style="font-weight:700;color:#b45309">${money(r.pend)}</td>
-    <td style="display:flex;gap:4px;justify-content:center;">
-    <button class="btn btn-primary btn-sm" onclick="registrarCobro('${r.p.id}')" title="Registrar cobro"><i class="fa-solid fa-hand-holding-dollar"></i> Cobrar</button>
-    <button class="btn btn-secondary btn-sm" onclick="abrirModalComprobantes('${r.p.id}')" title="Facturas y Remitos"><i class="fa-solid fa-file-invoice"></i> Comp.</button>
-    <button class="btn btn-secondary btn-sm" onclick="verPagosPresupuesto('${r.p.id}')" title="Ver historial de pagos"><i class="fa-solid fa-list-ul"></i> Pagos</button>
-    <button class="btn btn-danger btn-sm" onclick="anularSaldoRestante('${r.p.id}')" title="Cerrar con diferencia"><i class="fa-solid fa-check-double"></i> Cerrar</button>
-  </td>
-  </tr>`).join('') : '<tr><td colspan="7" class="empty">Sin saldos pendientes.</td></tr>';
+  if (tb) {
+    tb.innerHTML = rows.length ? rows.map(r => {
+      const badgeFact = (r.p.facturas && r.p.facturas.length) ? '<br/><span class="badge badge-green" style="font-size:9px">Fact. ' + esc(r.p.facturas[r.p.facturas.length-1].tipo + ' ' + r.p.facturas[r.p.facturas.length-1].numero) + '</span>' : '';
+      const badgeRem = (r.p.remitos && r.p.remitos.length) ? '<br/><span class="badge badge-blue" style="font-size:9px">' + r.p.remitos.length + ' rem.</span>' : '';
+      const badgeDias = r.dias > 30 ? ' <span class="badge badge-red">' + r.dias + 'd</span>' : '';
+      return '<tr>' +
+        '<td><b>' + esc(r.p.numero) + '</b>' + badgeFact + badgeRem + '</td>' +
+        '<td>' + esc(r.p.clienteRazonSocial) + '</td>' +
+        '<td>' + formatoFecha(r.p.fecha) + badgeDias + '</td>' +
+        '<td>' + money(r.totalDoc) + '</td>' +
+        '<td>' + money(r.cob) + '</td>' +
+        '<td style="font-weight:700;color:#b45309">' + money(r.pend) + '</td>' +
+        '<td style="display:flex;gap:4px;justify-content:center;">' +
+          '<button class="btn btn-primary btn-sm" onclick="registrarCobro(\'' + r.p.id + '\')" title="Registrar cobro"><i class="fa-solid fa-hand-holding-dollar"></i> Cobrar</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="abrirModalComprobantes(\'' + r.p.id + '\')" title="Facturas y Remitos"><i class="fa-solid fa-file-invoice"></i> Comp.</button>' +
+          '<button class="btn btn-secondary btn-sm" onclick="verPagosPresupuesto(\'' + r.p.id + '\')" title="Ver historial de pagos"><i class="fa-solid fa-list-ul"></i> Pagos</button>' +
+          '<button class="btn btn-danger btn-sm" onclick="anularSaldoRestante(\'' + r.p.id + '\')" title="Cerrar con diferencia"><i class="fa-solid fa-check-double"></i> Cerrar</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('') : '<tr><td colspan="7" class="empty">Sin saldos pendientes.</td></tr>';
+  }
 }
 function registrarCobro(presId){
   const p = STATE.presupuestos.find(x=>x.id===presId); if (!p) return;
