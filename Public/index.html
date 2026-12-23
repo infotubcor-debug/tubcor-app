@@ -796,12 +796,13 @@ table tbody tr:hover{background:#f8fafc}
     </div>
     <div class="grid grid-cols-2 md:grid-cols-6 gap-2 mb-3">
       <div class="kpi"><div class="k-label">Tubos del mes</div><div class="k-value" id="pmTubos">0</div></div>
-      <div class="kpi"><div class="k-label">kg de tubos</div><div class="k-value" id="pmKgTubo">0</div></div>
+      <div class="kpi"><div class="k-label">kg de tubos (real)</div><div class="k-value" id="pmKgTubo">0</div></div>
       <div class="kpi"><div class="k-label">kg cartón</div><div class="k-value" id="pmCarton">0</div></div>
       <div class="kpi"><div class="k-label">kg adhesivo seco</div><div class="k-value" id="pmAdh">0</div></div>
       <div class="kpi"><div class="k-label">Comprar pasta MD50</div><div class="k-value" id="pmCompP">0</div></div>
       <div class="kpi"><div class="k-label">Costo fijo / kg</div><div class="k-value" id="pmCFKg">0</div></div>
     </div>
+    <div id="pmKgTuboInfo" style="font-size:11px;color:#64748b;text-align:center;margin-bottom:8px;"></div>
     <div class="text-[11px] font-extrabold text-slate-700 uppercase mb-2 text-center">Necesidad de compra por formato (con merma)</div>
     <table>
       <thead><tr><th>Componente</th><th>kg a producir</th><th>% merma</th><th>kg a comprar</th></tr></thead>
@@ -4762,14 +4763,15 @@ function renderProduccion(){
   if (cur && STATE.presupuestos.some(p=>p.id===cur)) sel.value = cur;
   const mes = today().slice(0,7);
   const mesProd = STATE.produccion.filter(p=>(p.fecha||'').slice(0,7)===mes);
-  let tubos=0, kgTubo=0, kgCarton=0, kgAdh=0, kgPasta=0;
+  let tubos=0, kgTubo=0, kgTuboTeorico=0, kgCarton=0, kgAdh=0, kgPasta=0;
   const compraMap = new Map();
   const merma = N($('ingDesperdicio').value)/100;
   const desperdicio = 1+merma;
   mesProd.forEach(p=>{
     tubos += p.cantidad;
+    kgTubo += (p.cantidad * (p.pesoPromedio || 0)) / 1000;
     p.items.forEach(it=>{
-      kgTubo += it.papelKg + it.adhSecoKg;
+      kgTuboTeorico += it.papelKg + it.adhSecoKg;
       kgCarton += it.papelKg;
       kgAdh += it.adhSecoKg;
       kgPasta += it.pastaKg;
@@ -4785,6 +4787,11 @@ function renderProduccion(){
   const cfKg = kgTubo > 0 ? gfTotal / kgTubo : 0;
   $('pmTubos').textContent = tubos.toLocaleString('es-AR');
   $('pmKgTubo').textContent = kgTubo.toFixed(1);
+  const __desvioKg = kgTubo - kgTuboTeorico;
+  const __desvioPct = kgTuboTeorico > 0 ? (__desvioKg / kgTuboTeorico) * 100 : 0;
+  if ($('pmKgTuboInfo')) {
+    $('pmKgTuboInfo').textContent = 'Teórico (fórmula): ' + kgTuboTeorico.toFixed(1) + ' kg · Desvío real: ' + (__desvioKg >= 0 ? '+' : '') + __desvioKg.toFixed(2) + ' kg (' + __desvioPct.toFixed(2) + '%)';
+  }
   $('pmCarton').textContent = kgCarton.toFixed(2);
   $('pmAdh').textContent = kgAdh.toFixed(2);
   $('pmCompP').textContent = kgPasta.toFixed(1);
