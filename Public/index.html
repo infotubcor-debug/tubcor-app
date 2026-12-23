@@ -1145,10 +1145,11 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 async function load(){
-  const r = await fetch('/api/state', { headers: { 'Authorization': 'Bearer ' + SESSION_TOKEN } });
+  const r = await fetch('/api/state', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + SESSION_TOKEN } });
   if (r.status === 401){ localStorage.removeItem('tubcor_session'); SESSION_TOKEN=''; throw new Error('unauthorized'); }
-  if (!r.ok) throw new Error('Error ' + r.status);
-  const data = await r.json();
+  if (!r.ok && r.status !== 304) throw new Error('Error ' + r.status);
+  let data = null; try { data = await r.json(); } catch(_) { data = null; }
+  if (!data || !data.state) throw new Error('Sin datos en la respuesta (' + r.status + ')');
   Object.keys(LS).forEach(k => {
     STATE[k] = data.state[k] !== undefined ? data.state[k] : (Array.isArray(STATE[k]) ? [] : {});
   if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
