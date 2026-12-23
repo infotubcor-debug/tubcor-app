@@ -621,6 +621,7 @@ table tbody tr:hover{background:#f8fafc}
     </div>
     <div class="card lg:col-span-2">
       <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide mb-2 pb-2 border-b border-slate-200" id="cliFormTitle">Nuevo cliente</div>
+      <div id="cliSaldoFavorInfo" style="display:none;margin-bottom:8px;font-size:11px;font-weight:700;color:#15803d;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:6px 8px;"></div>
       <input type="hidden" id="cliId"/>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div class="sm:col-span-2"><label>Razón social *</label><input id="cliRazon"/></div>
@@ -1137,7 +1138,7 @@ const LS = {
   obligaciones:'obligaciones', empleados:'empleados', recibos:'recibos',
   pagosEmpleado:'pagosEmpleado', horasExtras:'horasExtras', archivosEmpleado:'archivosEmpleado',
   catalogo:'catalogo', config:'config'
-, pendientesStock: 'pendientesStock'};
+, pendientesStock: 'pendientesStock', saldosAFavor: 'saldosAFavor'};
 
 let STATE = {
   clientes:[], presupuestos:[], pendientes:[], pesajes:[], produccion:[],
@@ -1199,6 +1200,7 @@ async function load(){
     }
   });
   if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
+  if (!Array.isArray(STATE.saldosAFavor)) STATE.saldosAFavor = [];
   if (!STATE.config || typeof STATE.config !== 'object') STATE.config = {};
 
   CURRENT_VERSION = data.version;
@@ -2980,11 +2982,24 @@ window.toggleGrupoCalibrador = function(diam) {
 function renderClientes(){
   const q = ($('cliBuscar').value||'').toLowerCase().trim();
   const list = STATE.clientes.filter(c=>!q || (c.razonSocial+' '+(c.cuit||'')+' '+(c.localidad||'')).toLowerCase().includes(q));
-  $('cliLista').innerHTML = list.length ? list.map(c=>`
-    <div class="border border-slate-200 rounded-lg p-2 cursor-pointer hover:bg-slate-50" style="${STATE.config.clienteSeleccionadoId===c.id?'background:#f0fdf4;border-color:#86efac':''}" onclick="cargarCliente('${c.id}')">
-      <div style="font-weight:700;font-size:12.5px">${esc(c.razonSocial)}</div>
+  $('cliLista').innerHTML = list.length ? list.map(c=>{
+    const sf = (typeof window._sfDisponibleCliente === 'function') ? window._sfDisponibleCliente(c.id) : 0;
+    const badgeSF = sf > 0.01 ? ' <span class="badge badge-green" style="font-size:9px">A favor: ' + money(sf) + '</span>' : '';
+    return `<div class="border border-slate-200 rounded-lg p-2 cursor-pointer hover:bg-slate-50" style="${STATE.config.clienteSeleccionadoId===c.id?'background:#f0fdf4;border-color:#86efac':''}" onclick="cargarCliente('${c.id}')">
+      <div style="font-weight:700;font-size:12.5px">${esc(c.razonSocial)}${badgeSF}</div>
       <div style="font-size:10.5px;color:#64748b">${esc(c.cuit||'Sin CUIT')} · ${esc(c.localidad||'')}</div>
-    </div>`).join('') : '<div class="empty">Sin clientes cargados.</div>';
+    </div>`;
+  }).join('') : '<div class="empty">Sin clientes cargados.</div>';
+
+  var selId = (STATE.config && STATE.config.clienteSeleccionadoId) || ($('cliId') ? $('cliId').value : '');
+  var info = $('cliSaldoFavorInfo');
+  if (info) {
+    if (selId) {
+      var sfSel = window._sfDisponibleCliente(selId);
+      if (sfSel > 0.01) { info.style.display = 'block'; info.textContent = 'Saldo a favor disponible: ' + money(sfSel); }
+      else { info.style.display = 'none'; }
+    } else { info.style.display = 'none'; }
+  }
 }
 function nuevoCliente(){
   STATE.config.clienteSeleccionadoId = null;
@@ -5196,6 +5211,38 @@ function renderFinCobrar(){
     }).join('') : '<tr><td colspan="7" class="empty">Sin saldos pendientes.</td></tr>';
   }
 }
+window._sfDisponibleCliente = function(clienteId){
+  if (!clienteId) return 0;
+  return (STATE.saldosAFavor || []).filter(function(x){ return x.clienteId === clienteId && !x.usado; }).reduce(function(s,x){ return s + (N(x.importe) || 0); }, 0);
+};
+
+window._aplicarSaldoFavor = function(p, monto){
+  if (!(monto > 0) || !p) return 0;
+  var rest = monto;
+  var arr = STATE.saldosAFavor || [];
+  for (var i = 0; i < arr.length && rest > 0.01; i++) {
+    var sf = arr[i];
+    if (sf.clienteId !== p.clienteId || sf.usado) continue;
+    var take = Math.min(N(sf.importe) || 0, rest);
+    if (take > 0) {
+      sf.importe = Math.round(((N(sf.importe) || 0) - take) * 100) / 100;
+      if (sf.importe <= 0.01) { sf.usado = true; sf.importe = 0; sf.usadoEn = p.numero; sf.fechaUso = today(); }
+      rest = Math.round((rest - take) * 100) / 100;
+    }
+  }
+  var aplicado = Math.round((monto - rest) * 100) / 100;
+  if (aplicado > 0) {
+    STATE.movBancos = STATE.movBancos || [];
+    STATE.movBancos.push({
+      id: uid('mb'), cuentaId: 'saldo_favor', fecha: today(), tipo: 'ingreso', importe: aplicado,
+      concepto: 'Aplicación Saldo a Favor · ' + p.numero + ' · ' + (p.clienteRazonSocial || ''),
+      presupuestoId: p.id, conciliado: true
+    });
+    if (typeof save === 'function') save(['movBancos','saldosAFavor']);
+  }
+  return aplicado;
+};
+
 function registrarCobro(presId){
   const p = STATE.presupuestos.find(x=>x.id===presId); if (!p) return;
   const ivaPct = p.ivaPct !== undefined ? p.ivaPct : 21;
@@ -5205,72 +5252,84 @@ function registrarCobro(presId){
   const totalDoc = (_totFact !== null && _totFact > 0) ? _totFact : (subtotalBase * (1 - descPct/100) * (1 + ivaPct/100));
   const cob = cobradoDocumento(presId);
   const pend = Math.max(0, totalDoc - cob);
-  const impStr = prompt(`Importe del cobro para ${p.numero}\nTotal: ${money(totalDoc)}\nYa cobrado: ${money(cob)}\nPendiente: ${money(pend)}\n\nIngresá el importe del pago (puede ser parcial):`, pend.toFixed(2));
+  const sfDisp = (typeof window._sfDisponibleCliente === "function") ? window._sfDisponibleCliente(p.clienteId) : 0;
+
+  const msg = 'Importe del cobro para ' + p.numero + '\nTotal: ' + money(totalDoc) + '\nYa cobrado: ' + money(cob) + '\nPendiente: ' + money(pend) + (sfDisp > 0.01 ? '\nSaldo a favor disponible: ' + money(sfDisp) : '') + '\n\nIngresá el importe total del pago (puede ser parcial):';
+  const impStr = prompt(msg, pend.toFixed(2));
   if (impStr === null) return;
   const importe = N(impStr);
   if (!(importe > 0)) return toast('Importe inválido','err');
+
+  let aplicarSF = 0;
+  if (sfDisp > 0.01) {
+    const respSF = prompt('El cliente tiene ' + money(sfDisp) + ' de Saldo a Favor.\n¿Cuánto saldo a favor querés aplicar a este cobro? (0 = no aplicar)', Math.min(sfDisp, importe).toFixed(2));
+    if (respSF === null) return;
+    aplicarSF = Math.max(0, Math.min(N(respSF), sfDisp, importe));
+  }
+  const restanteBanco = Math.max(0, importe - aplicarSF);
+
   const excedente = importe - pend;
   if (excedente > 1) {
-    const guardar = confirm(`El cliente está pagando ${money(excedente)} de más.\n\n¿Querés guardar este excedente como Saldo a Favor del cliente para futuras compras?`);
+    const guardar = confirm('El cliente está pagando ' + money(excedente) + ' de más.\n\n¿Querés guardar este excedente como Saldo a Favor del cliente para futuras compras?');
     if (guardar) {
       STATE.saldosAFavor = STATE.saldosAFavor || [];
       STATE.saldosAFavor.push({
-        id: uid('sf'),
-        clienteId: p.clienteId,
-        clienteRazonSocial: p.clienteRazonSocial,
-        fecha: today(),
-        importe: excedente,
-        concepto: 'Excedente de pago ' + p.numero,
-        usado: false
+        id: uid('sf'), clienteId: p.clienteId, clienteRazonSocial: p.clienteRazonSocial,
+        fecha: today(), importe: excedente, concepto: 'Excedente de pago ' + p.numero, usado: false
       });
       if (typeof save === 'function') save(['saldosAFavor']);
       toast('Saldo a favor guardado para ' + p.clienteRazonSocial, 'ok');
     }
   }
-      
-  const medio = prompt('Medio: 1) Transferencia  2) Efectivo  3) eCheq\n\nIngresá número:', '1');
-  if (medio === null) return;
-  if (medio === '1'){
-    if (!STATE.bancos.length) return toast('Primero cargá una cuenta bancaria','err');
-    const cuentas = STATE.bancos.map((b,i)=>`${i+1}. ${b.nombre}`).join('\n');
-    const resp = prompt(`¿En qué cuenta ingresa?\n\n${cuentas}`, '1');
-    if (resp === null) return;
-    const idx = Number(resp)-1;
-    if (!Number.isInteger(idx) || idx < 0 || idx >= STATE.bancos.length) return toast('Número inválido','err');
-    const fecha = prompt('Fecha de la transferencia (AAAA-MM-DD):', today()) || today();
-    STATE.movBancos.push({
-      id: uid('mb'), cuentaId: STATE.bancos[idx].id, fecha, tipo: 'ingreso', importe,
-      concepto: `Cobro ${p.numero} · ${p.clienteRazonSocial}`,
-      presupuestoId: p.id, conciliado: false
-    });
-    save(['movBancos']);
-    toast('Cobro registrado como ingreso bancario','ok');
-  } else if (medio === '2'){
-    STATE.movBancos.push({
-      id: uid('mb'), cuentaId: 'efectivo', fecha: today(), tipo: 'ingreso', importe,
-      concepto: `Cobro efectivo ${p.numero} · ${p.clienteRazonSocial}`,
-      presupuestoId: p.id, conciliado: true
-    });
-    save(['movBancos']);
-    toast('Cobro en efectivo registrado','ok');
-  } else if (medio === '3'){
-    const num = prompt('N° / ID del eCheq:');
-    if (!num) return;
-    const banco = prompt('Banco emisor:') || '';
-    const venc = prompt('Vencimiento (AAAA-MM-DD):', today()) || today();
-    STATE.echeqs.push({
-      id: uid('ec'), numero: num, banco, importe,
-      emision: today(), vencimiento: venc, cuit: '',
-      concepto: `${p.numero} · ${p.clienteRazonSocial}`,
-      estado: 'en_cartera', presupuestoId: p.id,
-      fechaDeposito: null, cuentaDeposito: null,
-      fechaAcreditacion: null, cuentaAcreditacion: null, endoso: null
-    });
-    save(['echeqs']);
-    toast('eCheq agregado a cartera vinculado al presupuesto','ok');
+
+  if (aplicarSF > 0.01 && typeof window._aplicarSaldoFavor === "function") {
+    window._aplicarSaldoFavor(p, aplicarSF);
   }
-  
-  // Verificar si ya se pagó todo para archivar automáticamente (respetando parciales)
+
+  if (restanteBanco > 0.01) {
+    const medio = prompt('Medio: 1) Transferencia  2) Efectivo  3) eCheq\n\nIngresá número:', '1');
+    if (medio === null) return;
+    if (medio === '1'){
+      if (!STATE.bancos.length) return toast('Primero cargá una cuenta bancaria','err');
+      const cuentas = STATE.bancos.map((b,i)=>(i+1) + '. ' + b.nombre).join('\n');
+      const resp = prompt('¿En qué cuenta ingresa?\n\n' + cuentas, '1');
+      if (resp === null) return;
+      const idx = Number(resp)-1;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= STATE.bancos.length) return toast('Número inválido','err');
+      const fecha = prompt('Fecha de la transferencia (AAAA-MM-DD):', today()) || today();
+      STATE.movBancos.push({
+        id: uid('mb'), cuentaId: STATE.bancos[idx].id, fecha, tipo: 'ingreso', importe: restanteBanco,
+        concepto: 'Cobro ' + p.numero + ' · ' + p.clienteRazonSocial,
+        presupuestoId: p.id, conciliado: false
+      });
+      save(['movBancos']);
+      toast('Cobro registrado como ingreso bancario','ok');
+    } else if (medio === '2'){
+      STATE.movBancos.push({
+        id: uid('mb'), cuentaId: 'efectivo', fecha: today(), tipo: 'ingreso', importe: restanteBanco,
+        concepto: 'Cobro efectivo ' + p.numero + ' · ' + p.clienteRazonSocial,
+        presupuestoId: p.id, conciliado: true
+      });
+      save(['movBancos']);
+      toast('Cobro en efectivo registrado','ok');
+    } else if (medio === '3'){
+      const num = prompt('N° / ID del eCheq:');
+      if (!num) return;
+      const banco = prompt('Banco emisor:') || '';
+      const venc = prompt('Vencimiento (AAAA-MM-DD):', today()) || today();
+      STATE.echeqs.push({
+        id: uid('ec'), numero: num, banco, importe: restanteBanco,
+        emision: today(), vencimiento: venc, cuit: '',
+        concepto: p.numero + ' · ' + p.clienteRazonSocial,
+        estado: 'en_cartera', presupuestoId: p.id,
+        fechaDeposito: null, cuentaDeposito: null,
+        fechaAcreditacion: null, cuentaAcreditacion: null, endoso: null
+      });
+      save(['echeqs']);
+      toast('eCheq agregado a cartera vinculado al presupuesto','ok');
+    }
+  }
+
   const cobradoTotal = cobradoDocumento(presId);
   const tieneFacts = (p.facturas && p.facturas.length > 0);
   let completo = false;
@@ -5290,8 +5349,9 @@ function registrarCobro(presId){
   } else if (tieneFacts) {
     if (typeof toast === 'function') toast('Cobro registrado. Quedan unidades por facturar/entregar.', 'ok');
   }
-  
+
   renderFinCobrar(); renderFinBancos(); renderFinEcheqs(); renderFinanzas();
+  if (typeof renderClientes === 'function') renderClientes();
 }
 const PROVEEDORES_FIJOS = ['Rominal (adhesivo)','Cartón principal','Cartón relleno','Cartón tapa','Flete','EPEC','Prosegur','Contadora'];
 function cargarProveedores(){
@@ -7197,6 +7257,22 @@ window._inyectarBotonesExportar = function(){
 setTimeout(function(){ try { window._inyectarBotonesExportar(); } catch(_){} }, 800);
 setInterval(function(){ try { if (!document.getElementById("tubcorExportBtns")) window._inyectarBotonesExportar(); } catch(_){} }, 2500);
 // ===== FIN MÓDULO EXPORTAR RESPALDOS =====
+
+
+setTimeout(function(){
+  try {
+    if (typeof window.cargarCliente === 'function' && !window.cargarCliente.__sfWrapped) {
+      var origCargarCliente = window.cargarCliente;
+      window.cargarCliente = function(id){
+        var r = origCargarCliente.apply(this, arguments);
+        setTimeout(function(){ try { if (typeof renderClientes === 'function') renderClientes(); } catch(_){} }, 60);
+        return r;
+      };
+      window.cargarCliente.__sfWrapped = true;
+    }
+  } catch(_){}
+}, 1200);
+
 </script>
 <script src="tubcor-extension.js">
 

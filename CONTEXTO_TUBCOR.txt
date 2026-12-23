@@ -1,6 +1,6 @@
 =============================================================
 TUBCOR — CONTEXTO COMPLETO DEL PROYECTO
-Última actualización: 22/12/2026
+Última actualización: 23/12/2026
 =============================================================
 
 ## 1. INFORMACIÓN GENERAL
@@ -13,64 +13,80 @@ App: https://tubcor-app.onrender.com
 Supabase ref: crkhdmpwvvozguyywrem
 
 ## 2. ARQUITECTURA Y REGLAS DE CÓDIGO (CRÍTICO)
-- Frontend: HTML + Tailwind + JS vanilla en un solo archivo `Public/index.html`.
+- Frontend principal: HTML + Tailwind + JS vanilla en `Public/index.html`.
+- Extensión de paneles extra: `Public/tubcor-extension.js` (evolución PE, paneles de precios/GF en Ingeniería y Producción). Se carga al final de `index.html`.
 - Backend: Node.js + Express (`server.js`).
 - Base de datos: Supabase (tablas `state` y `users`).
 - REGLAS DE SCRIPTING:
-  - NUNCA usar replace() con $ o multi-línea (falla por CRLF).
-  - Usar slice + indexOf (anclas) o regex controlada para reemplazos seguros.
-  - Para funciones completas, buscar su nombre y usar conteo de llaves `{}` para encontrar el final exacto.
-  - **CRÍTICO:** Todo módulo JS nuevo debe inyectarse dentro del `<script>` principal inline (aquel que contiene `renderFinanzas`), NUNCA en el último `</script>` del archivo (suele ser un script externo con `src=` y el navegador lo ignora).
-  - **Recuperación ante roturas de diseño:** Si una función se rompe visualmente, usar `git show <commit>:Public/index.html` para recuperar la función original desde Git e inyectar el cambio encima.
-  - Siempre validar sintaxis de todos los scripts inline antes de guardar.
-  - Siempre hacer `git pull --no-edit` antes de `git push` porque el bot de backups sube archivos los lunes (evita rechazo de push).
-- Workflow Git: `git add -A` -> `git commit` -> `git pull --no-edit` -> `git push`. Render hace deploy automático.
+  - NUNCA usar replace() global con $ o multi-línea sin cuidado (falla por CRLF). Usar slice + indexOf / regex controlada / conteo de llaves `{}`.
+  - Todo módulo JS nuevo debe inyectarse DENTRO del `<script>` principal inline (donde está `renderFinanzas`), nunca en un `<script src=...>`.
+  - Si se rompe un HTML/diseño por reemplazo incorrecto: recuperar la sección sana con `git show <hash>:Public/index.html` e inyectar solo lo necesario.
+  - Validar siempre sintaxis de los scripts inline con `new Function(code)` antes de guardar.
+  - En `load()`: forzar `cache: 'no-store'` en `fetch('/api/state')`, tolerar 304, y asegurar que las claves de `LS` existan (array/objeto) para no cortar la carga.
+  - En `arrancarApp()`: blindar cada render/llamada con try/catch (`_safe`) para que un error en una sección no impida cargar el resto ni dibujar el botón de salir.
+- Workflow Git: `git add -A` -> `git commit -m "..."` -> `git pull --no-edit` -> `git push`. Render hace deploy automático.
 
 ## 3. SEGURIDAD Y RESPALDOS (AUDITADO)
-- **Login Real (Backend):** Endpoint `/api/auth/login` valida contra tabla `users` en Supabase con `crypto.scryptSync`. Devuelve token guardado en `localStorage`. Middleware `requireAuth` protege `/api/state` (Error 401 sin token válido).
-- **Supabase Organización:** El proyecto activo está en la organización `tubcor-db` (la org `TUBCOR` está vacía, se puede borrar).
-- **Cron-job.org (Anti-pausa Supabase):** Tarea "Ping TUBCOR Supabase" actualizada a URL pública `https://crkhdmpwvvozguyywrem.supabase.co/auth/v1/health` (sin clave), programada todos los días 4:00 hs, probada con 200 OK.
-- **Backups GitHub:** Workflow `backup.yml` activo los lunes.
+- Login real en backend (`/api/auth/login` contra tabla `users` con scrypt). Token en localStorage. `requireAuth` protege `/api/state`.
+- Supabase: proyecto activo en organización `tubcor-db` (la org `TUBCOR` está vacía).
+- Cron-job.org: tarea "Ping TUBCOR Supabase" apuntando a `https://crkhdmpwvvozguyywrem.supabase.co/auth/v1/health` todos los días 4:00 hs (200 OK).
+- **Exportación de respaldos en la App:** botones arriba a la derecha (junto a las pestañas):
+  - **JSON:** descarga `TUBCOR_backup_AAAA-MM-DD.json` con todo `STATE`.
+  - **Excel:** descarga `TUBCOR_Planilla_AAAA-MM-DD.xlsx` (SheetJS CDN on-demand) con hojas: Clientes, Catálogo, Presupuestos, Movimientos Bancos, eCheqs y Producción (real vs teórico).
+- Backups GitHub: workflow `backup.yml` activo los lunes.
 
 ## 4. ESTADO ACTUAL DE LAS PESTAÑAS
 
 - **INGENIERÍA:**
-  - Cálculo de costos, matriz de precios, logística (pallets), factor de proceso.
-  - **Guardar en Catálogo:** Botón `guardarTuboEnCatalogoDirecto()` reemplazó a los viejos botones de receta (Fajas/Tubo). Permite catalogar un tubo sin cliente ni presupuesto, respetando variantes por proveedor (`fabPrinc`, `fabTapa`, `fab` de rellenos) y guardando peso real, precio unitario y coeficiente si están calculados.
-  - **Memoria Cero:** limpia `__pesoRealForzado` y `__tubcorPrecioUnitManual` al tipear coeficientes o agregar al carrito.
-  - **Carga desde Catálogo (flechita verde):** inyecta precio unitario y calcula coeficiente equivalente ($/kg).
+  - Cálculo de costos, matriz, logística, factor de proceso.
+  - **Guardar en Catálogo:** botón `guardarTuboEnCatalogoDirecto()` (sin cliente ni presupuesto), respeta variantes por proveedor (`fabPrinc`, `fabTapa`, `fab` rellenos).
+  - **Agregar a Stock:** botón `agregarItemStock()` + caja borrador amarilla `#stockPendientesBox` (`STATE.pendientesStock`) para armar OF independiente de Presupuesto.
+  - **Memoria Cero:** limpia `__pesoRealForzado` y `__tubcorPrecioUnitManual` al tipear coeficiente o agregar al carrito.
+  - **Carga desde Catálogo:** flechita verde inyecta precio unitario y calcula coeficiente equivalente ($/kg).
 
 - **CATÁLOGO:**
-  - Árbol desplegable (Ø -> Largo -> Tubos).
-  - Variantes por proveedor.
-  - Muestra Precio Unitario (`precioListaUnit`), no $/kg. Se actualiza automáticamente al generar presupuestos.
-  - Lápiz edita peso real y precio unitario a mano.
-  - Calibrador oculto; lee pesos reales del catálogo.
+  - Árbol Ø -> Largo -> Tubos. Variantes por proveedor.
+  - Muestra `precioListaUnit` (unitario), actualizado por último presupuesto. Lápiz edita peso real y precio unitario.
+  - Calibrador oculto (lee pesos reales del catálogo).
 
-- **OF Y PRESUPUESTOS:**
-  - Layout estandarizado: lista izquierda (acordeón por mes, sin scroll interno), documento derecha, totales debajo.
-  - Presupuestos: selector IVA dinámico (solo 21% y 0%), descuento pronto pago, PDF dinámico, empaquetado estandarizado ("Empaquetado hexagonal de 19 unidades").
-  - OF: suma global de todas las OFs tildadas (sin filtro de mes), doble tabla de consumos de cartón (Ancho/Gramaje y Por Gramaje estilo Excel), adhesivos húmedo/seco, sincronización de archivado con presupuestos.
+- **OF (ÓRDENES DE FABRICACIÓN):**
+  - Layout: lista izquierda (acordeón por mes, sin scroll interno), vista previa derecha, totales abajo.
+  - Botón **"+ Stock"** y etiqueta `STOCK` (`esStock: true`). Botón **Asignar a Cliente** (`asignarClienteAStockOF`) convierte OF de stock en PRES normal (`ivaPct: 21`, observaciones estándar).
+  - Suma global de todas las OF tildadas (sin filtro de mes). Doble tabla de consumos (Ancho/Gramaje y Por Gramaje con colores) + adhesivos húmedo/seco + tubos a fabricar y paquetes.
+
+- **PRESUPUESTOS:**
+  - Acordeón por mes, lista izquierda y documento derecha.
+  - IVA dinámico solo **21% y 0%** (se quitó 10,5%). Descuento pronto pago.
+  - PDF con empaquetado estandarizado ("Empaquetado hexagonal de 19 unidades..."). Cálculos con centavos congelados.
 
 - **FINANZAS:**
-  - **Por Cobrar:** filtra archivados, ignora saldos <= $0,10. Toma importe facturado si hay facturas cargadas. Botones: Cobrar, Comp., Pagos, Cerrar (anula saldo con diferencia y archiva). Detecta pagos en exceso y guarda `STATE.saldosAFavor` (registro en cliente, UI de aplicación pendiente).
-  - **Comprobantes (Nueva solapa):** lista presupuestos activos con estado (Venta interna sin factura ni remito / Con remito sin factura / Facturado parcial / Facturado completo).
-    - Soporta múltiples Remitos por presupuesto (`p.remitos`). Al guardar un remito, `sincronizarProduccionRemitos()` registra automáticamente la diferencia en `STATE.produccion` sin duplicar.
-    - Soporta múltiples Facturas A/B parciales o totales (`p.facturas`), con importe proporcional auto-calculado editable, CAE opcional, check "Pago anticipado" y asociación a remitos.
-    - Un presupuesto no se archiva automáticamente al cobrar una factura parcial hasta completar todas las unidades (o usar "Cerrar").
-  - **eCheqs:** `cobradoDocumento()` cuenta cualquier eCheq vinculado al presupuesto como cobrado desde que se recibe (en cartera). `acreditarEcheq()` acredita el valor nominal completo a Bancos. Los impuestos/comisiones se ajustan luego desde **Conciliación** ("Actualizar saldo real").
-  - **IVA y KPIs:** separado Facturado Mes (21%) y No Facturado Mes (0%). 5 KPIs en una fila.
+  - **Por cobrar (8 KPIs en 2 filas):**
+    - Fila 1: Total por cobrar · Por cobrar c/IVA 21% (con factura) · Por cobrar s/IVA 0% (sin factura) · Vencido +30 días.
+    - Fila 2: Cobrado MES con factura · Cobrado MES sin factura · Cobrado AÑO con factura · Cobrado AÑO sin factura. (Cobrado usa fecha de movBancos/eCheqs y clasifica por presencia de `p.facturas`).
+  - Tabla Saldos por documento (filtra archivados y saldos <= $0,10). Botones: **Cobrar**, **Comp.**, **Pagos**, **Cerrar** (anula saldo restante y archiva).
+  - **Comprobantes (solapa):** lista presupuestos activos con estado (Venta interna / Con remito sin factura / Facturado parcial / Facturado completo).
+    - Múltiples **Remitos** (`p.remitos`): al guardar, `sincronizarProduccionRemitos()` suma automáticamente la diferencia a `STATE.produccion` sin duplicar.
+    - Múltiples **Facturas A/B** (`p.facturas`) parciales o totales, importe auto-calculado editable, CAE, check pago anticipado, asociación a remitos.
+    - No auto-archiva al cobrar factura parcial hasta completar unidades (salvo botón Cerrar).
+  - **eCheqs:** `cobradoDocumento()` cuenta todo eCheq del presupuesto desde que ingresa (en cartera). `acreditarEcheq()` acredita valor nominal completo a Bancos. Impuestos/comisiones se ajustan luego en **Conciliación** ("Actualizar saldo real").
+  - **Cobro con excedente:** en `registrarCobro()` detecta si paga de más y ofrece guardar en `STATE.saldosAFavor` (pendiente de persistencia en LS y UI para aplicarlo).
 
-- **PRODUCCIÓN:** Se nutre manualmente o automáticamente desde remitos. Muestra historial, necesidades de compra con merma y avance hacia el Punto de Equilibrio.
+- **PRODUCCIÓN:**
+  - Registro mensual: `kg de tubos (real)` = `cantidad × pesoPromedio / 1000`; debajo muestra `Teórico (fórmula)` y `Desvío real kg / %`.
+  - Historial con kg reales. Consumos de cartón/adhesivo por fórmula.
+  - **Evolución hacia el Punto de Equilibrio** (en `tubcor-extension.js`): usa `pesoPromedio` real con fallback a teórico.
 
-## 5. PENDIENTES / OBSERVACIONES (Para el próximo chat)
-- **OF independiente del Presupuesto:** permitir generar OF sin presupuesto para fabricar stock y luego remitir/facturar.
-- **Saldos a Favor en UI:** mostrar saldo acumulado en Clientes y permitir aplicarlo en un presupuesto nuevo.
-- **Avisos de aumento de cartón:** cláusula automática en PDF de presupuestos sobre validez/variación de materia prima; botón de circular masiva para clientes; aumento masivo por % en Catálogo.
-- **Código de Catálogo con proveedor:** evaluar sufijo (ej. 77-100-51-DPM) para variantes.
-- **PDF de Remito / Factura:** generar comprobantes imprimibles desde la App si se requiere.
+## 5. PENDIENTES (Para el próximo chat)
+- **Saldos a favor de clientes (ÚNICO PENDIENTE ACTIVO):**
+  - Persistir `saldosAFavor` en `LS` (hoy no está en `LS`, por lo que no se guarda en Supabase).
+  - Mostrar saldo a favor disponible en Clientes.
+  - Permitir aplicar saldo a favor como pago en un presupuesto/cobro (descontando deuda y marcando consumido el crédito).
+
+## 6. DESCARTADOS / NO HACER
+- Avisos/circular masiva y aumento masivo por suba de cartón.
+- Sufijo de proveedor en código de catálogo.
 
 =============================================================
-INSTRUCCIÓN PARA LA IA: 
-"Retomemos TUBCOR. Leé este contexto actualizado. Ya están resueltos Comprobantes/Facturas/Remitos parciales, eCheqs, guardado directo en catálogo y finanzas. Preguntame en qué queremos trabajar hoy."
+INSTRUCCIÓN PARA LA IA:
+"Retomemos TUBCOR. Leé este contexto actualizado. Lo único pendiente es terminar Saldos a favor de clientes (persistencia, vista en Clientes y aplicación en cobros)."
 =============================================================
