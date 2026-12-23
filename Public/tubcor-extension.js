@@ -516,9 +516,32 @@ function renderEvolucion(){
   const anio = new Date().getFullYear();
   const nombres = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const r = st.resultados || {};
-  const costoVarKg = (r.pesoLoteKg && r.costoVariableTotal) ? (r.costoVariableTotal / r.pesoLoteKg) : 0;
-  const precioVentaKg = (r.pesoLoteKg && r.precioTotalSinIva) ? (r.precioTotalSinIva / r.pesoLoteKg) : 0;
-  const contribKg = Math.max(0, precioVentaKg - costoVarKg);
+  let costoVarKg = (r.pesoLoteKg && r.costoVariableTotal) ? (r.costoVariableTotal / r.pesoLoteKg) : 0;
+  let precioVentaKg = (r.pesoLoteKg && r.precioTotalSinIva) ? (r.precioTotalSinIva / r.pesoLoteKg) : 0;
+  let contribKg = Math.max(0, precioVentaKg - costoVarKg);
+  if (!(contribKg > 0)) {
+    let pesoPres = 0, precioPres = 0, costoVarPres = 0;
+    const anioStr = String(anio);
+    const activos = (st.presupuestos || []).filter(function(p){ return !p.esStock && !p.archivado; });
+    const delAnio = activos.filter(function(p){ return (p.fecha || '').slice(0,4) === anioStr; });
+    const fuente = delAnio.length ? delAnio : activos;
+    fuente.forEach(function(p){
+      (p.items || []).forEach(function(it){
+        const peso = N(it.pesoLoteKg) || 0;
+        if (peso > 0) {
+          pesoPres += peso;
+          const cant = N(it.cantidad) || 0;
+          precioPres += (N(it.precioVentaTotal) || (N(it.precioVentaUnitario) || 0) * cant);
+          costoVarPres += (N(it.costoVariableTotal) || (N(it.costoVariableUnit) || 0) * cant);
+        }
+      });
+    });
+    if (pesoPres > 0) {
+      precioVentaKg = precioPres / pesoPres;
+      costoVarKg = costoVarPres / pesoPres;
+      contribKg = Math.max(0, precioVentaKg - costoVarKg);
+    }
+  }
   const gfHist = st.config?.gastosFijosHistorial || {};
   const gfActualUI = totalGFUI();
   let kgTotalAnio = 0, gfTotalAnio = 0;
