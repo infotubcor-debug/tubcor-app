@@ -528,7 +528,7 @@ function renderEvolucion(){
     const mesKey = anio + '-' + String(m).padStart(2,'0');
     const prodMes = (st.produccion || []).filter(p => (p.fecha || '').slice(0,7) === mesKey);
     let kgMes = 0;
-    prodMes.forEach(p => { (p.items || []).forEach(it => { kgMes += (it.papelKg || 0) + (it.adhSecoKg || 0); }); });
+    prodMes.forEach(p => { const __pp = Number(p.pesoPromedio) || 0; if (__pp > 0) { kgMes += (Number(p.cantidad) || 0) * __pp / 1000; } else { (p.items || []).forEach(it => { kgMes += (it.papelKg || 0) + (it.adhSecoKg || 0); }); } });
     let gfMes = 0;
     if (gfHist[mesKey]) gfMes = gfHist[mesKey].total || 0;
     else if (m === mesActual) gfMes = gfActualUI;
