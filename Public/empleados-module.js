@@ -178,6 +178,7 @@
     reciboEditId = r.id;
     var btn = document.querySelector('button[onclick="guardarRecibo()"]');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Actualizar recibo';
+    setupReciboCancelBtn(); var _rc=document.getElementById('recCancelarBtn'); if(_rc) _rc.style.display='block';
   };
 
   var origGuardarRecibo = window.guardarRecibo;
@@ -202,7 +203,7 @@
         save(['recibos']);
         ['recFecha','recNeto','recBruto','recDesc','recCosto'].forEach(function(id2){ var el=$(id2); if(el) el.value=''; });
         if (inp) inp.value = '';
-        reciboEditId = null; resetReciboBtn();
+        reciboEditId = null; resetReciboBtn(); var _rc2=document.getElementById('recCancelarBtn'); if(_rc2) _rc2.style.display='none';
         if (typeof renderDashEmpleado === 'function') renderDashEmpleado();
         if (typeof actualizarContadores === 'function') actualizarContadores();
         if (typeof llenarSelectRecibosParaPago === 'function') llenarSelectRecibosParaPago();
@@ -238,6 +239,7 @@
     pagoEditId = p.id;
     var btn = document.querySelector('button[onclick="guardarPagoEmpleado()"]');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Actualizar transferencia';
+    setupPagoCancelBtn(); var _pc=document.getElementById('pagoCancelarBtn'); if(_pc) _pc.style.display='block';
   };
 
   var origGuardarPago = window.guardarPagoEmpleado;
@@ -271,7 +273,7 @@
         save(['pagosEmpleado','movBancos']);
         ['pagoFecha','pagoImporte','pagoConcepto'].forEach(function(id2){ var el=$(id2); if(el) el.value=''; });
         if (inp) inp.value = '';
-        pagoEditId = null; resetPagoBtn();
+        pagoEditId = null; resetPagoBtn(); var _pc2=document.getElementById('pagoCancelarBtn'); if(_pc2) _pc2.style.display='none';
         if (typeof renderDashEmpleado === 'function') renderDashEmpleado();
         if (typeof actualizarContadores === 'function') actualizarContadores();
         if (typeof llenarSelectRecibosParaPago === 'function') llenarSelectRecibosParaPago();
@@ -293,6 +295,7 @@
     heEditId = h.id;
     var btn = document.querySelector('button[onclick="agregarHoraExtra()"]');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-plus"></i> Actualizar hora extra';
+    setupHeCancelBtn(); var _hc=document.getElementById('heCancelarBtn'); if(_hc) _hc.style.display='block';
   };
 
   var origAgregarHE = window.agregarHoraExtra;
@@ -311,7 +314,7 @@
         h.observacion = $('heObs').value.trim();
         save(['horasExtras']);
         $('heHoras').value = ''; $('heObs').value = '';
-        heEditId = null; resetHeBtn();
+        heEditId = null; resetHeBtn(); var _hc2=document.getElementById('heCancelarBtn'); if(_hc2) _hc2.style.display='none';
         if (typeof renderHorasExtras === 'function') renderHorasExtras();
         toast('Hora extra actualizada','ok');
       }
@@ -320,7 +323,68 @@
     return origAgregarHE.apply(this, arguments);
   };
 
-  function injectReciboEditButtons(){
+  
+  // CANCEL_EDIT_PATCH — Botones Cancelar en recibos, pagos y horas extra
+  function setupReciboCancelBtn(){
+    var guardar = document.querySelector('button[onclick="guardarRecibo()"]');
+    if (!guardar || document.getElementById('recCancelarBtn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn btn-secondary w-full mt-2';
+    btn.id = 'recCancelarBtn';
+    btn.innerHTML = 'Cancelar edición';
+    btn.style.display = 'none';
+    btn.onclick = function(){
+      ['recFecha','recNeto','recBruto','recDesc','recCosto'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+      var inp = document.getElementById('recArchivo'); if (inp) inp.value = '';
+      reciboEditId = null;
+      resetReciboBtn();
+      btn.style.display = 'none';
+    };
+    guardar.parentNode.insertBefore(btn, guardar.nextSibling);
+  }
+  function setupPagoCancelBtn(){
+    var guardar = document.querySelector('button[onclick="guardarPagoEmpleado()"]');
+    if (!guardar || document.getElementById('pagoCancelarBtn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn btn-secondary w-full mt-2';
+    btn.id = 'pagoCancelarBtn';
+    btn.innerHTML = 'Cancelar edición';
+    btn.style.display = 'none';
+    btn.onclick = function(){
+      ['pagoFecha','pagoImporte','pagoConcepto'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+      var inp = document.getElementById('pagoArchivo'); if (inp) inp.value = '';
+      var s1 = document.getElementById('pagoRecibo'); if (s1) s1.value = '';
+      var s2 = document.getElementById('pagoCuenta'); if (s2) s2.value = '';
+      pagoEditId = null;
+      resetPagoBtn();
+      btn.style.display = 'none';
+    };
+    guardar.parentNode.insertBefore(btn, guardar.nextSibling);
+  }
+  function setupHeCancelBtn(){
+    var guardar = document.querySelector('button[onclick="agregarHoraExtra()"]');
+    if (!guardar || document.getElementById('heCancelarBtn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn btn-secondary w-full mt-2';
+    btn.id = 'heCancelarBtn';
+    btn.innerHTML = 'Cancelar edición';
+    btn.style.display = 'none';
+    btn.onclick = function(){
+      ['heFecha','heHoras','heObs'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+      var t = document.getElementById('heTipo'); if (t) t.value = '50';
+      heEditId = null;
+      resetHeBtn();
+      btn.style.display = 'none';
+    };
+    guardar.parentNode.insertBefore(btn, guardar.nextSibling);
+  }
+  function setupAllCancelBtns(){
+    setupReciboCancelBtn();
+    setupPagoCancelBtn();
+    setupHeCancelBtn();
+  }
+
+function injectReciboEditButtons(){
     var cont = $('empDashDetalle');
     if (!cont) return;
     cont.querySelectorAll('button[onclick^="eliminarRecibo("]').forEach(function(delBtn){
@@ -389,7 +453,7 @@
   };
 
   function init(){
-    setupEmpButtons();
+    setupEmpButtons(); setupAllCancelBtns();
     if (!STATE.config.empleadoSeleccionadoId) {
       empEditMode = true;
       setEmpFormDisabled(false);
@@ -407,7 +471,7 @@
   else init();
 
   setInterval(function(){
-    try { injectReciboEditButtons(); injectHoraExtraEditButtons(); } catch(_){}
+    try { injectReciboEditButtons(); injectHoraExtraEditButtons(); setupAllCancelBtns(); } catch(_){}
   }, 2000);
 })();
 // ===== FIN MÓDULO EMPLEADOS =====

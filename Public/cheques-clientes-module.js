@@ -37,7 +37,37 @@
     });
   }
 
-  window.__editarEcheq = function(id){
+  
+  // CANCEL_EDIT_PATCH — Cancelar edición de eCheq
+  function setupEcheqCancelBtn(){
+    var guardar = document.querySelector('button[onclick="guardarEcheq()"]');
+    if (!guardar) return;
+    if (document.getElementById('ecCancelarEditBtn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn btn-secondary w-full mt-2';
+    btn.id = 'ecCancelarEditBtn';
+    btn.innerHTML = 'Cancelar edición';
+    btn.style.display = 'none';
+    btn.onclick = function(){
+      ['ecNumero','ecBanco','ecImporte','ecCuit','ecConcepto','ecEmision','ecVencimiento'].forEach(function(id){
+        var el = document.getElementById(id); if (el) el.value = '';
+      });
+      echeqEditId = null;
+      var gb = document.querySelector('button[onclick="guardarEcheq()"]');
+      if (gb) gb.innerHTML = '<i class="fa-solid fa-plus"></i> Agregar a cartera';
+      btn.style.display = 'none';
+    };
+    guardar.parentNode.insertBefore(btn, guardar.nextSibling);
+  }
+  function showEcheqCancelBtn(){
+    setupEcheqCancelBtn();
+    var b = document.getElementById('ecCancelarEditBtn'); if (b) b.style.display = 'block';
+  }
+  function hideEcheqCancelBtn(){
+    var b = document.getElementById('ecCancelarEditBtn'); if (b) b.style.display = 'none';
+  }
+
+window.__editarEcheq = function(id){
     var e = (STATE.echeqs || []).find(function(x){ return x.id === id; });
     if (!e) return;
     $('ecNumero').value = e.numero || '';
@@ -50,6 +80,7 @@
     echeqEditId = e.id;
     var btn = document.querySelector('button[onclick="guardarEcheq()"]');
     if (btn) btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Actualizar eCheq';
+    showEcheqCancelBtn();
     var card = $('ecNumero') ? $('ecNumero').closest('.card') : null;
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -256,7 +287,7 @@
   else init();
 
   setInterval(function(){
-    try { injectEcheqEditButtons(); setupCliButtons(); updateCliButtons(); } catch(_){}
+    try { injectEcheqEditButtons(); setupEcheqCancelBtn(); setupCliButtons(); updateCliButtons(); } catch(_){}
   }, 2500);
 })();
 // ===== FIN MÓDULO eCHEQS EDIT + CLIENTES SOLO LECTURA =====
