@@ -1,0 +1,137 @@
+// ===== MÓDULO PRODUCCIÓN: AGRUPAR HISTORIAL POR OF =====
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
+  function _esc(s){ return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s); }
+  function _formatoFecha(f){ return (typeof formatoFecha === 'function') ? formatoFecha(f) : (f || ''); }
+
+  function renderHistorialAgrupado(){
+    var tbody = $('prHist');
+    if (!tbody) return;
+    var list = (window.STATE && Array.isArray(STATE.produccion)) ? STATE.produccion : [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Sin registros.</td></tr>';
+      return;
+    }
+
+    var groupsMap = {};
+    list.forEach(function(p){
+      var key = p.ofId || (String(p.ofNumero || '') + '|' + String(p.cliente || ''));
+      if (!groupsMap[key]) {
+        groupsMap[key] = {
+          key: key,
+          ofId: p.ofId || '',
+          ofNumero: p.ofNumero || '',
+          cliente: p.cliente || '',
+          registros: [],
+          cantidad: 0,
+          kgTotal: 0,
+          pesoAcum: 0,
+          itemsMap: {},
+          fechas: []
+        };
+      }
+      var g = groupsMap[key];
+      var cant = _N(p.cantidad);
+      var peso = _N(p.pesoPromedio);
+      g.registros.push(p);
+      g.cantidad += cant;
+      g.pesoAcum += cant * peso;
+      g.kgTotal += (cant * peso) / 1000;
+      if (p.fecha) g.fechas.push(p.fecha);
+      (p.items || []).forEach(function(it){
+        var cf = _N(it.cantFab != null ? it.cantFab : it.cantidad);
+        if (cf <= 0) return;
+        var ikey = String(it.diametro || '') + 'x' + String(it.longitud || '');
+        if (!g.itemsMap[ikey]) g.itemsMap[ikey] = { diametro: it.diametro, longitud: it.longitud, cant: 0 };
+        g.itemsMap[ikey].cant += cf;
+      });
+    });
+
+    var groups = Object.keys(groupsMap).map(function(k){ return groupsMap[k]; });
+    groups.forEach(function(g){
+      g.fechas.sort();
+      g.fechaMax = g.fechas.length ? g.fechas[g.fechas.length - 1] : '';
+      g.fechaMin = g.fechas.length ? g.fechas[0] : '';
+    });
+    groups.sort(function(a, b){ return String(b.fechaMax).localeCompare(String(a.fechaMax)); });
+
+    var html = groups.map(function(g, gi){
+      var pesoProm = g.cantidad > 0 ? (g.pesoAcum / g.cantidad) : 0;
+      var detItems = Object.keys(g.itemsMap).map(function(k){
+        var it = g.itemsMap[k];
+        return 'Ø' + it.diametro + '×' + it.longitud + ': ' + it.cant.toLocaleString('es-AR') + ' u.';
+      }).join(' · ');
+      var detHtml = detItems ? '<br/><span style="font-size:9px;color:#64748b;">' + _esc(detItems) + '</span>' : '';
+      var fechaTxt;
+      if (g.fechas.length > 1 && g.fechaMin !== g.fechaMax) {
+        fechaTxt = _formatoFecha(g.fechaMin) + ' al ' + _formatoFecha(g.fechaMax);
+      } else {
+        fechaTxt = _formatoFecha(g.fechaMax);
+      }
+      var registrosTxt = g.registros.length > 1 ? ' <span style="font-size:9px;color:#64748b;">(' + g.registros.length + ' reg.)</span>' : '';
+
+      var subHtml = g.registros.slice().sort(function(a,b){
+        return String(b.fecha).localeCompare(String(a.fecha));
+      }).map(function(p){
+        var cant = _N(p.cantidad);
+        var peso = _N(p.pesoPromedio);
+        var kg = (cant * peso) / 1000;
+        return '<tr>' +
+          '<td>' + _esc(p.fecha) + '</td>' +
+          '<td>' + cant.toLocaleString('es-AR') + ' u.</td>' +
+          '<td>' + peso.toFixed(1) + ' g</td>' +
+          '<td>' + kg.toFixed(2) + ' kg</td>' +
+          '<td><button class="btn btn-danger btn-sm" onclick="eliminarProduccion(\'' + p.id + '\')"><i class="fa-solid fa-trash"></i></button></td>' +
+        '</tr>';
+      }).join('');
+
+      return '<tr>' +
+        '<td>' + _esc(fechaTxt) + registrosTxt + '</td>' +
+        '<td><b>' + _esc(g.ofNumero) + '</b> · ' + _esc(g.cliente) + detHtml + '</td>' +
+        '<td class="num">' + g.cantidad.toLocaleString('es-AR') + '</td>' +
+        '<td class="num">' + pesoProm.toFixed(1) + ' g</td>' +
+        '<td class="num">' + g.kgTotal.toFixed(2) + ' kg</td>' +
+        '<td><button class="btn btn-secondary btn-sm" onclick="window._toggleProdDesglose(\'prodDesg_' + gi + '\')" title="Ver detalle de registros"><i class="fa-solid fa-list-ul"></i></button></td>' +
+      '</tr>' +
+      '<tr id="prodDesg_' + gi + '" style="display:none; background:#f8fafc;">' +
+        '<td colspan="6" style="padding:6px 10px;">' +
+          '<div style="font-size:10px;color:#64748b;margin-bottom:4px;">Detalle de registros de esta OF:</div>' +
+          '<table style="width:100%;"><thead><tr><th>Fecha</th><th>Cantidad</th><th>Peso u.</th><th>Kg</th><th></th></tr></thead><tbody>' + subHtml + '</tbody></table>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    tbody.innerHTML = html;
+  }
+
+  window._toggleProdDesglose = function(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = (el.style.display === 'none' || !el.style.display) ? 'table-row' : 'none';
+  };
+
+  var origRender = window.renderProduccion;
+  if (typeof origRender === 'function' && !origRender.__grupoProdWrapped) {
+    window.renderProduccion = function(){
+      var r = origRender.apply(this, arguments);
+      setTimeout(renderHistorialAgrupado, 20);
+      return r;
+    };
+    window.renderProduccion.__grupoProdWrapped = true;
+  }
+
+  setTimeout(renderHistorialAgrupado, 600);
+  setInterval(function(){
+    try {
+      var tbody = document.getElementById('prHist');
+      if (!tbody) return;
+      var list = (window.STATE && Array.isArray(STATE.produccion)) ? STATE.produccion : [];
+      if (!list.length) return;
+      if (tbody.querySelector('button[onclick*="_toggleProdDesglose"]') === null) {
+        renderHistorialAgrupado();
+      }
+    } catch(_){}
+  }, 2000);
+})();
+// ===== FIN MÓDULO PRODUCCIÓN AGRUPADA =====
