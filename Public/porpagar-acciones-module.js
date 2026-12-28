@@ -1,5 +1,12 @@
 // ===== MÓDULO POR PAGAR: ACCIONES v2 (corregido uso de STATE) =====
 (function(){
+  if (!document.getElementById('ppActionsCSS')) {
+    var ppCss = document.createElement('style');
+    ppCss.id = 'ppActionsCSS';
+    ppCss.textContent = '.pp-actions-cell{text-align:center;} .pp-actions{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;} .pp-actions .btn{padding:3px 6px !important;font-size:10px !important;line-height:1.2;}';
+    document.head.appendChild(ppCss);
+  }
+
   function $(id){ return document.getElementById(id); }
   function getState(){ return (typeof STATE !== 'undefined') ? STATE : (window.STATE || {}); }
   function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
@@ -12,7 +19,7 @@
 
   function ajustarAnchoAccion(){
     var th = document.querySelector('#finsub-pagar thead tr th:last-child');
-    if (th) th.style.width = '260px';
+    if (th) th.style.width = '340px';
   }
 
   window.renderFinPagar = function(){
@@ -77,7 +84,7 @@
         '<td class="num">' + _money(o.importe) + '</td>' +
         '<td class="num">' + _money(pagado) + '</td>' +
         '<td class="num" style="font-weight:700;color:' + (pend > 0 ? '#b45309' : '#15803d') + '">' + _money(pend) + estadoBadge + '</td>' +
-        '<td style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;">' + botones + '</td>' +
+        '<td class="pp-actions-cell"><div class="pp-actions">' + botones + '</div></td>' +
       '</tr>';
     }).join('') : '<tr><td colspan="7" class="empty">Sin obligaciones cargadas.</td></tr>';
   };
