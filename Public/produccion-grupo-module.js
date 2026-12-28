@@ -1,14 +1,16 @@
-// ===== MÓDULO PRODUCCIÓN: AGRUPAR HISTORIAL POR OF =====
+// ===== MÓDULO PRODUCCIÓN AGRUPADA v2 =====
 (function(){
+  function getState(){ return (typeof STATE !== 'undefined') ? STATE : (window.STATE || {}); }
   function $(id){ return document.getElementById(id); }
   function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
   function _esc(s){ return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s); }
   function _formatoFecha(f){ return (typeof formatoFecha === 'function') ? formatoFecha(f) : (f || ''); }
 
-  function renderHistorialAgrupado(){
+  window.renderHistorialAgrupado = function(){
     var tbody = $('prHist');
     if (!tbody) return;
-    var list = (window.STATE && Array.isArray(STATE.produccion)) ? STATE.produccion : [];
+    var st = getState();
+    var list = (st && Array.isArray(st.produccion)) ? st.produccion : [];
     if (!list.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="empty">Sin registros.</td></tr>';
       return;
@@ -19,16 +21,8 @@
       var key = p.ofId || (String(p.ofNumero || '') + '|' + String(p.cliente || ''));
       if (!groupsMap[key]) {
         groupsMap[key] = {
-          key: key,
-          ofId: p.ofId || '',
-          ofNumero: p.ofNumero || '',
-          cliente: p.cliente || '',
-          registros: [],
-          cantidad: 0,
-          kgTotal: 0,
-          pesoAcum: 0,
-          itemsMap: {},
-          fechas: []
+          key: key, ofId: p.ofId || '', ofNumero: p.ofNumero || '', cliente: p.cliente || '',
+          registros: [], cantidad: 0, kgTotal: 0, pesoAcum: 0, itemsMap: {}, fechas: []
         };
       }
       var g = groupsMap[key];
@@ -63,13 +57,12 @@
         return 'Ø' + it.diametro + '×' + it.longitud + ': ' + it.cant.toLocaleString('es-AR') + ' u.';
       }).join(' · ');
       var detHtml = detItems ? '<br/><span style="font-size:9px;color:#64748b;">' + _esc(detItems) + '</span>' : '';
-      var fechaTxt;
-      if (g.fechas.length > 1 && g.fechaMin !== g.fechaMax) {
-        fechaTxt = _formatoFecha(g.fechaMin) + ' al ' + _formatoFecha(g.fechaMax);
-      } else {
-        fechaTxt = _formatoFecha(g.fechaMax);
-      }
-      var registrosTxt = g.registros.length > 1 ? ' <span style="font-size:9px;color:#64748b;">(' + g.registros.length + ' reg.)</span>' : '';
+      var fechaTxt = (g.fechas.length > 1 && g.fechaMin !== g.fechaMax)
+        ? (_formatoFecha(g.fechaMin) + ' al ' + _formatoFecha(g.fechaMax))
+        : _formatoFecha(g.fechaMax);
+      var registrosTxt = g.registros.length > 1
+        ? ' <span style="font-size:9px;color:#64748b;">(' + g.registros.length + ' reg.)</span>'
+        : '';
 
       var subHtml = g.registros.slice().sort(function(a,b){
         return String(b.fecha).localeCompare(String(a.fecha));
@@ -103,7 +96,7 @@
     }).join('');
 
     tbody.innerHTML = html;
-  }
+  };
 
   window._toggleProdDesglose = function(id){
     var el = document.getElementById(id);
@@ -111,27 +104,44 @@
     el.style.display = (el.style.display === 'none' || !el.style.display) ? 'table-row' : 'none';
   };
 
-  var origRender = window.renderProduccion;
-  if (typeof origRender === 'function' && !origRender.__grupoProdWrapped) {
-    window.renderProduccion = function(){
-      var r = origRender.apply(this, arguments);
-      setTimeout(renderHistorialAgrupado, 20);
-      return r;
-    };
-    window.renderProduccion.__grupoProdWrapped = true;
+  function wrapRender(){
+    if (typeof window.renderProduccion === 'function' && !window.renderProduccion.__grupoProdWrapped) {
+      var orig = window.renderProduccion;
+      window.renderProduccion = function(){
+        var r = orig.apply(this, arguments);
+        setTimeout(window.renderHistorialAgrupado, 30);
+        return r;
+      };
+      window.renderProduccion.__grupoProdWrapped = true;
+    }
+  }
+  wrapRender();
+
+  function observar(){
+    var tbody = document.getElementById('prHist');
+    if (!tbody || tbody.__grupoObs) return;
+    tbody.__grupoObs = true;
+    var mo = new MutationObserver(function(){
+      if (tbody.querySelector('button[onclick*="_toggleProdDesglose"]') === null) {
+        setTimeout(window.renderHistorialAgrupado, 20);
+      }
+    });
+    mo.observe(tbody, { childList: true });
   }
 
-  setTimeout(renderHistorialAgrupado, 600);
+  document.addEventListener('click', function(e){
+    var tab = e.target && e.target.closest ? e.target.closest('button[data-tab="produccion"]') : null;
+    if (tab) setTimeout(function(){ wrapRender(); window.renderHistorialAgrupado(); observar(); }, 150);
+  });
+
+  setTimeout(function(){ wrapRender(); window.renderHistorialAgrupado(); observar(); }, 600);
   setInterval(function(){
-    try {
-      var tbody = document.getElementById('prHist');
-      if (!tbody) return;
-      var list = (window.STATE && Array.isArray(STATE.produccion)) ? STATE.produccion : [];
-      if (!list.length) return;
-      if (tbody.querySelector('button[onclick*="_toggleProdDesglose"]') === null) {
-        renderHistorialAgrupado();
+    try { wrapRender(); observar();
+      var tbody = $('prHist');
+      if (tbody && tbody.querySelector('button[onclick*="_toggleProdDesglose"]') === null) {
+        window.renderHistorialAgrupado();
       }
     } catch(_){}
-  }, 2000);
+  }, 1500);
 })();
-// ===== FIN MÓDULO PRODUCCIÓN AGRUPADA =====
+// ===== FIN MÓDULO PRODUCCIÓN AGRUPADA v2 =====
