@@ -1,6 +1,7 @@
-// ===== MÓDULO POR PAGAR: ACCIONES (Pagar, Pagos, Comp./Editar, Cerrar) =====
+// ===== MÓDULO POR PAGAR: ACCIONES v2 (corregido uso de STATE) =====
 (function(){
   function $(id){ return document.getElementById(id); }
+  function getState(){ return (typeof STATE !== 'undefined') ? STATE : (window.STATE || {}); }
   function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
   function _esc(s){ return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s); }
   function _money(v){ return (typeof money === 'function') ? money(v) : ('$' + (Number(v)||0).toLocaleString('es-AR')); }
@@ -16,10 +17,12 @@
 
   window.renderFinPagar = function(){
     ajustarAnchoAccion();
+    var st = getState();
     var hoy = new Date();
     var total = 0, vencido = 0, pagMes = 0;
     var mes = _today().slice(0,7);
-    var obs = (window.STATE && STATE.obligaciones) ? STATE.obligaciones : [];
+    var obs = (st && Array.isArray(st.obligaciones)) ? st.obligaciones : [];
+    var movs = (st && Array.isArray(st.movBancos)) ? st.movBancos : [];
 
     obs.forEach(function(o){
       if (o.cerrada) return;
@@ -30,8 +33,10 @@
       }
     });
 
-    (window.STATE && STATE.movBancos || []).forEach(function(m){
-      if (m.tipo==='egreso' && m.obligacionId && (m.fecha||'').slice(0,7)===mes) pagMes += _N(m.importe);
+    movs.forEach(function(m){
+      if (m.tipo === 'egreso' && m.obligacionId && (m.fecha || '').slice(0,7) === mes) {
+        pagMes += _N(m.importe);
+      }
     });
 
     if ($('pgTotal')) $('pgTotal').textContent = _money(total);
@@ -40,7 +45,9 @@
 
     var tb = $('pgLista');
     if (!tb) return;
-    var list = obs.slice().sort(function(a,b){ return (a.vencimiento||'9999').localeCompare(b.vencimiento||'9999'); });
+    var list = obs.slice().sort(function(a,b){
+      return (a.vencimiento || '9999').localeCompare(b.vencimiento || '9999');
+    });
 
     tb.innerHTML = list.length ? list.map(function(o){
       var cerrada = !!o.cerrada;
@@ -76,9 +83,10 @@
   };
 
   window.__verPagosObligacion = function(id){
-    var o = (STATE.obligaciones || []).find(function(x){ return x.id === id; });
+    var st = getState();
+    var o = ((st.obligaciones || []).find(function(x){ return x.id === id; }));
     if (!o) return;
-    var movs = (STATE.movBancos || []).filter(function(m){ return m.obligacionId === id && m.tipo === 'egreso'; });
+    var movs = (st.movBancos || []).filter(function(m){ return m.obligacionId === id && m.tipo === 'egreso'; });
 
     var div = document.createElement('div');
     div.className = 'modal-bg';
@@ -91,7 +99,7 @@
       '</div>' +
       '<table class="paper-table"><thead><tr><th>Fecha</th><th>Cuenta</th><th class="num">Importe</th><th>Concepto</th><th></th></tr></thead><tbody>' +
       (movs.length ? movs.map(function(m){
-        var cta = (STATE.bancos || []).find(function(b){ return b.id === m.cuentaId; });
+        var cta = (st.bancos || []).find(function(b){ return b.id === m.cuentaId; });
         return '<tr>' +
           '<td>' + _esc(m.fecha) + '</td>' +
           '<td>' + _esc(cta ? cta.nombre : '—') + '</td>' +
@@ -108,12 +116,13 @@
 
   window.__eliminarPagoObligacion = function(movId, obligId){
     if (!confirm('¿Eliminar este pago? Se descontará del total pagado de la obligación.')) return;
-    var m = (STATE.movBancos || []).find(function(x){ return x.id === movId; });
-    var o = (STATE.obligaciones || []).find(function(x){ return x.id === obligId; });
+    var st = getState();
+    var m = (st.movBancos || []).find(function(x){ return x.id === movId; });
+    var o = (st.obligaciones || []).find(function(x){ return x.id === obligId; });
     if (!m || !o) return;
 
     o.pagado = Math.max(0, (_N(o.pagado) || 0) - _N(m.importe));
-    STATE.movBancos = STATE.movBancos.filter(function(x){ return x.id !== movId; });
+    st.movBancos = (st.movBancos || []).filter(function(x){ return x.id !== movId; });
     _save(['obligaciones','movBancos']);
 
     document.querySelectorAll('.modal-bg').forEach(function(mod){
@@ -128,7 +137,8 @@
   };
 
   window.__editarObligacion = function(id){
-    var o = (STATE.obligaciones || []).find(function(x){ return x.id === id; });
+    var st = getState();
+    var o = (st.obligaciones || []).find(function(x){ return x.id === id; });
     if (!o) return;
 
     var div = document.createElement('div');
@@ -154,7 +164,8 @@
   };
 
   window.__guardarEdicionObligacion = function(id, btn){
-    var o = (STATE.obligaciones || []).find(function(x){ return x.id === id; });
+    var st = getState();
+    var o = (st.obligaciones || []).find(function(x){ return x.id === id; });
     if (!o) return;
     var prov = $('pgEditProveedor').value.trim();
     var concepto = $('pgEditConcepto').value.trim();
@@ -176,7 +187,8 @@
   };
 
   window.__cerrarObligacion = function(id){
-    var o = (STATE.obligaciones || []).find(function(x){ return x.id === id; });
+    var st = getState();
+    var o = (st.obligaciones || []).find(function(x){ return x.id === id; });
     if (!o) return;
     var pend = Math.max(0, _N(o.importe) - (_N(o.pagado) || 0));
     if (pend <= 0.01) return _toast('Esta obligación ya está pagada', 'err');
@@ -198,4 +210,4 @@
 
   setInterval(function(){ try { ajustarAnchoAccion(); } catch(_){} }, 2000);
 })();
-// ===== FIN MÓDULO POR PAGAR ACCIONES =====
+// ===== FIN MÓDULO POR PAGAR ACCIONES v2 =====
