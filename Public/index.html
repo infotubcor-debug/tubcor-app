@@ -6394,7 +6394,7 @@ window.renderCatalogo = function(){
           '<td class="num">' + N(c.pesoTeoricoG).toFixed(0) + ' g</td>' +
           '<td class="num" style="font-weight:700; color:#16a34a;">' + N(c.pesoRealG).toFixed(0) + ' g</td>' +
           '<td class="num"><b style="color:#15803d">' + money(c.precioListaUnit || 0) + '</b></td>' +
-          '<td><div style="display:flex;gap:4px;justify-content:center"><button class="btn btn-primary btn-sm" onclick="cargarTuboEnIngenieria(\'' + c.codigo + '\')" title="Cargar en Ingeniería"><i class="fa-solid fa-arrow-up-from-bracket"></i></button><button class="btn btn-secondary btn-sm" onclick="editarTuboCatalogo(\'' + c.codigo + '\')" title="Editar Peso"><i class="fa-solid fa-pen"></i></button><button class="btn btn-danger btn-sm" onclick="eliminarTuboCatalogo(\'' + c.codigo + '\')" title="Eliminar"><i class="fa-solid fa-trash"></i></button></div></td>' +
+          '<td><div style="display:flex;gap:4px;justify-content:center"><button class="btn btn-primary btn-sm" onclick="cargarTuboEnIngenieria(\'' + c.id + '\')" title="Cargar en Ingeniería"><i class="fa-solid fa-arrow-up-from-bracket"></i></button><button class="btn btn-secondary btn-sm" onclick="editarTuboCatalogo(\'' + c.id + '\')" title="Editar Peso"><i class="fa-solid fa-pen"></i></button><button class="btn btn-danger btn-sm" onclick="eliminarTuboCatalogo(\'' + c.id + '\')" title="Eliminar"><i class="fa-solid fa-trash"></i></button></div></td>' +
         '</tr>';
       });
     });
@@ -6432,23 +6432,21 @@ window.toggleGrupoCatalogo = function(medida) {
       renderCatalogo();
     };
 
-    window.eliminarTuboCatalogo = function(codigo){
-  const c = (STATE.catalogo||[]).find(x => x.codigo === codigo);
-  if (!c) return;
-  const check = prompt('⚠️ ATENCIÓN: Se va a borrar el tubo ' + codigo + '.\n\nPara confirmar, escribí la palabra ELIMINAR en mayúsculas:');
-  if (check !== 'ELIMINAR') {
-    if (check !== null) toast('Borrado cancelado', 'err');
-    return;
-  }
-  
-  STATE.catalogo = STATE.catalogo.filter(x => x.codigo !== codigo);
-  save(['catalogo']);
-  renderCatalogo();
-  toast('Tubo eliminado del catálogo', 'ok');
-};
+    window.eliminarTuboCatalogo = function(idOrCodigo){
+  var arr = STATE.catalogo || [];
+  var c = arr.find(function(x){ return x.id === idOrCodigo; }) || arr.find(function(x){ return x.codigo === idOrCodigo; });
+  if (!c) return toast('No se encontró el tubo', 'err');
+  confirmar('¿Eliminar el tubo ' + (c.codigo || '') + ' (' + (c.gramajePrinc || '') + ' g/m²)?').then(function(ok){
+    if (!ok) return;
+    STATE.catalogo = arr.filter(function(x){ return x.id !== c.id; });
+    save(['catalogo']);
+    if (typeof renderCatalogo === 'function') renderCatalogo();
+    toast('Tubo eliminado', 'ok');
+  });
+};;
 
 window.cargarTuboEnIngenieria = function(codigo) {
-  const c = (STATE.catalogo||[]).find(x => x.codigo === codigo);
+  const c = (STATE.catalogo||[]).find(x => x.id === codigo) || (STATE.catalogo||[]).find(x => x.codigo === codigo);
   if (!c) return;
 
   if (typeof switchTab === 'function') switchTab('ingenieria');
