@@ -1,8 +1,10 @@
-// ===== MÓDULO LOGÍSTICA: empaque hexagonal vertical/horizontal =====
+// ===== MÓDULO LOGÍSTICA: empaque hexagonal vertical/horizontal + cartel =====
 (function(){
   function $(id){ return document.getElementById(id); }
   function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
   function _money(v){ return (typeof money === 'function') ? money(v) : ('$' + (Number(v)||0).toLocaleString('es-AR')); }
+
+  var BASE_W = 1000, BASE_L = 1200, ALTURA = 2000;
 
   function countHexRows(W, H, D){
     if (!(D > 0) || W < D || H < D) return 0;
@@ -21,6 +23,40 @@
     return Math.max(countHexRows(W, H, D), countHexRows(H, W, D));
   }
 
+  function lca(a, b){
+    var set = new Set();
+    var n = a;
+    while (n) { set.add(n); n = n.parentElement; }
+    n = b;
+    while (n) { if (set.has(n)) return n; n = n.parentElement; }
+    return null;
+  }
+
+  function ensureBanner(){
+    var banner = $('logOrientacionExt');
+    if (banner) return banner;
+    var tubosEl = $('logTubosPallet');
+    if (!tubosEl) return null;
+    var refEl = $('logFleteTotal') || tubosEl;
+    var anc = lca(tubosEl, refEl) || tubosEl.parentElement;
+    if (!anc || !anc.parentElement) return null;
+
+    banner = document.createElement('div');
+    banner.id = 'logOrientacionExt';
+    banner.style.cssText = 'margin:6px 0 8px 0;padding:6px 8px;border-radius:6px;font-size:11px;font-weight:700;text-align:center;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;line-height:1.35;';
+    anc.parentElement.insertBefore(banner, anc);
+
+    var card = anc.closest ? anc.closest('.card') : null;
+    if (card) {
+      card.querySelectorAll('span, div, p, small').forEach(function(el){
+        if (el.children.length === 0 && /verticales en cuadr[ií]cula/i.test(el.textContent || '')) {
+          el.style.display = 'none';
+        }
+      });
+    }
+    return banner;
+  }
+
   function actualizarLogistica(){
     if (typeof STATE === 'undefined' || !STATE || !STATE.resultados) return;
     var res = STATE.resultados;
@@ -33,29 +69,31 @@
 
     var diamExtMm = diam + 2 * espesor;
 
-    // Vertical: tubos parados. Base 1000x1200, capas hasta 2000 mm
-    var baseV = maxHexInRect(1000, 1200, diamExtMm);
-    var capasV = Math.floor(2000 / long);
+    // Vertical (parados): base 1000x1200, altura 2000
+    var baseV = maxHexInRect(BASE_W, BASE_L, diamExtMm);
+    var capasV = Math.floor(ALTURA / long);
     var totalV = capasV > 0 ? baseV * capasV : 0;
 
-    // Horizontal: tubos acostados
+    // Horizontal (acostados): sección ancho x 2000, a lo largo del eje 1200 o 1000
     var totalH = 0;
-    var orientacionH = '';
-    if (long <= 1200) {
-      var nAlong1200 = Math.floor(1200 / long);
-      var crossA = maxHexInRect(1000, 2000, diamExtMm);
-      var tA = nAlong1200 * crossA;
-      if (tA > totalH) { totalH = tA; orientacionH = 'Horizontal (eje 1200)'; }
+    var crossH = 0, nLargoH = 0, ejeH = 0, seccionAnchoH = 0;
+
+    if (long <= BASE_L) {
+      var nAlongL = Math.floor(BASE_L / long);
+      var crossL = maxHexInRect(BASE_W, ALTURA, diamExtMm);
+      var tL = nAlongL * crossL;
+      if (tL > totalH) { totalH = tL; crossH = crossL; nLargoH = nAlongL; ejeH = BASE_L; seccionAnchoH = BASE_W; }
     }
-    if (long <= 1000) {
-      var nAlong1000 = Math.floor(1000 / long);
-      var crossB = maxHexInRect(1200, 2000, diamExtMm);
-      var tB = nAlong1000 * crossB;
-      if (tB > totalH) { totalH = tB; orientacionH = 'Horizontal (eje 1000)'; }
+    if (long <= BASE_W) {
+      var nAlongW = Math.floor(BASE_W / long);
+      var crossW = maxHexInRect(BASE_L, ALTURA, diamExtMm);
+      var tW = nAlongW * crossW;
+      if (tW > totalH) { totalH = tW; crossH = crossW; nLargoH = nAlongW; ejeH = BASE_W; seccionAnchoH = BASE_L; }
     }
 
+    var esHorizontal = totalH > totalV;
     var tubosPorPallet = Math.max(1, Math.max(totalV, totalH));
-    var orientacion = (totalH > totalV) ? orientacionH : 'Vertical';
+    var pesoPalletKg = tubosPorPallet * pesoUnitKg;
 
     var fleteInput = $('logFleteInput');
     var fletePorPallet = (fleteInput && fleteInput.value.trim() !== '')
@@ -63,7 +101,6 @@
       : (STATE.config && STATE.config.fletePalletBsAs ? STATE.config.fletePalletBsAs : 150000);
     if (!(fletePorPallet > 0)) fletePorPallet = 150000;
 
-    var pesoPalletKg = tubosPorPallet * pesoUnitKg;
     var fletePorKg = pesoPalletKg > 0 ? (fletePorPallet / pesoPalletKg) : 0;
 
     var tipoAuto = espesor < 2 ? 'liviano' : (espesor <= 5 ? 'semipesado' : 'pesado');
@@ -76,10 +113,7 @@
     var coefSugerido = Math.floor(costoPuestoCba * 0.95);
     var cantPallets = Math.ceil(cant / tubosPorPallet);
 
-    if ($('logTubosPallet')) {
-      $('logTubosPallet').textContent = tubosPorPallet.toLocaleString('es-AR');
-      $('logTubosPallet').title = 'Orientación: ' + orientacion + ' · Peso pallet lleno: ' + pesoPalletKg.toFixed(1) + ' kg';
-    }
+    if ($('logTubosPallet')) $('logTubosPallet').textContent = tubosPorPallet.toLocaleString('es-AR');
     if ($('logPallets')) $('logPallets').textContent = cantPallets.toLocaleString('es-AR');
     if ($('logFleteTotal')) $('logFleteTotal').textContent = _money(cantPallets * fletePorPallet);
     if ($('logFleteKg')) $('logFleteKg').textContent = _money(fletePorKg);
@@ -87,6 +121,25 @@
     if ($('logCoefSugerido')) {
       $('logCoefSugerido').textContent = _money(coefSugerido) + ' /kg';
       window.__tubcorCoefSugerido = coefSugerido;
+    }
+
+    var banner = ensureBanner();
+    if (banner) {
+      if (esHorizontal) {
+        banner.style.background = '#eff6ff';
+        banner.style.borderColor = '#bfdbfe';
+        banner.style.color = '#1e40af';
+        banner.innerHTML = 'Horizontal (acostados) · Sección ' + seccionAnchoH + '×' + ALTURA + ' · Eje ' + ejeH + ' mm' +
+          '<br/><span style="font-weight:600;">A lo largo: ' + nLargoH + ' · Tubos/sección: ' + crossH.toLocaleString('es-AR') +
+          ' · Peso pallet lleno: ' + pesoPalletKg.toFixed(1) + ' kg</span>';
+      } else {
+        banner.style.background = '#f0fdf4';
+        banner.style.borderColor = '#bbf7d0';
+        banner.style.color = '#166534';
+        banner.innerHTML = 'Vertical (parados) · Base ' + BASE_W + '×' + BASE_L + ' · Altura máx. ' + ALTURA + ' mm' +
+          '<br/><span style="font-weight:600;">Capas: ' + Math.max(0, capasV) + ' · Tubos/capa: ' + baseV.toLocaleString('es-AR') +
+          ' · Peso pallet lleno: ' + pesoPalletKg.toFixed(1) + ' kg</span>';
+      }
     }
   }
 
