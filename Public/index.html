@@ -59,7 +59,7 @@ table tbody tr:hover{background:#f8fafc}
 .toast.err{background:#b91c1c}
 .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000;backdrop-filter:blur(3px)}
 .modal{background:#fff;border-radius:12px;padding:18px;width:100%;max-width:520px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
-.paper{background:#fff;width:794px;max-width:100%;padding:24px 26px;color:#1e293b;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35}
+.paper{background:#fff;width:100%;max-width:1120px;margin:0 auto;padding:24px 26px;color:#1e293b;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35}
 .paper-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:10px;border-bottom:2px solid #16a34a}
 .paper-header .brand{display:flex;gap:10px;align-items:center}
 .paper-header .brand img{width:130px;height:auto;display:block}
@@ -730,7 +730,7 @@ table tbody tr:hover{background:#f8fafc}
 </section>
 
 <section class="section" id="tab-presupuestos">
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-3">
     <div class="card">
       <div class="flex items-center justify-between mb-2 gap-2">
         <div class="text-[12px] font-extrabold text-slate-800 uppercase tracking-wide">Presupuestos</div>
@@ -741,7 +741,7 @@ table tbody tr:hover{background:#f8fafc}
       </div>
       <div id="presLista" style="display:grid;gap:6px"></div>
     </div>
-    <div class="card lg:col-span-2">
+    <div class="card lg:col-span-3">
       <div id="presVacio" class="empty">Seleccioná un presupuesto de la lista o generá uno nuevo desde Ingeniería.</div>
       <div id="presPreview" style="display:none">
         <div class="flex justify-end gap-2 mb-2">
@@ -766,7 +766,7 @@ table tbody tr:hover{background:#f8fafc}
 </section>
 
 <section class="section" id="tab-of">
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-3">
     <!-- Columna Izquierda: Lista de OFs -->
     <div class="card">
       <div class="flex items-center justify-between mb-2 gap-2">
@@ -783,7 +783,7 @@ table tbody tr:hover{background:#f8fafc}
     </div>
 
     <!-- Columna Derecha: Vista Previa y Totales Abajo -->
-    <div class="card lg:col-span-2">
+    <div class="card lg:col-span-3">
       <div id="ofVacio" class="empty">Seleccioná una orden de la lista.</div>
       <div id="ofPreview" style="display:none">
         <div class="flex justify-end gap-2 mb-2">
