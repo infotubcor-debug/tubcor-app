@@ -60,7 +60,7 @@
   }
 
   // Aplicar al inicio y cuando se cambia de solapa
-  setTimeout(applyAll, 400);
+  setTimeout(applyAll, 50);
   document.addEventListener('click', function(e){
     var b = e.target && e.target.closest ? e.target.closest('button[data-tab="finanzas"], #finSubTabs button') : null;
     if (b) setTimeout(applyAll, 80);
@@ -70,6 +70,6 @@
   setInterval(function(){
     try { fixResumenTop(); } catch(_){}
     try { fixPagarLayout(); } catch(_){}
-  }, 1500);
+  }, 5000);
 })();
 // ===== FIN MÓDULO FINANZAS LAYOUT =====

@@ -202,7 +202,7 @@
     }
   });
 
-  setTimeout(function(){ wrapRenderDash(); observeDetalle(); window.renderDashDetalleAgrupado(); }, 600);
+  setTimeout(function(){ wrapRenderDash(); observeDetalle(); window.renderDashDetalleAgrupado(); }, 50);
   setInterval(function(){
     try {
       wrapRenderDash(); observeDetalle();
@@ -211,6 +211,6 @@
         window.renderDashDetalleAgrupado();
       }
     } catch(_){}
-  }, 1500);
+  }, 5000);
 })();
 // ===== FIN MÓDULO DASHBOARD EMPLEADOS AGRUPADO v2 =====

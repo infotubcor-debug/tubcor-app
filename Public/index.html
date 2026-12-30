@@ -1183,7 +1183,7 @@ function cargarObsDefault() {
   }
 }
 window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(cargarObsDefault, 1000);
+  setTimeout(cargarObsDefault, 100);
 });
 
 async function load(){
@@ -6014,7 +6014,7 @@ function mostrarLogin(mensaje){
       if (data.mustChangePassword) await mostrarCambioPassword(true);
       await load();
       arrancarApp();
-      setTimeout(function(){ toast('Bienvenido','ok'); }, 1200);
+      toast('Bienvenido','ok');
     } catch (e) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
@@ -6269,7 +6269,7 @@ window.guardarFactorSegmento = function(seg){
   try { window.tubcorCargarFactores(); } catch(_){}
 };
 
-setTimeout(function(){ try { window.tubcorCargarFactores(); } catch(_){} }, 1500);
+setTimeout(function(){ try { window.tubcorCargarFactores(); } catch(_){} }, 100);
 setInterval(function(){ try { window.tubcorCargarFactores(); } catch(_){} }, 3000);
 
 /* ============ CARPETA DE PRESUPUESTOS POR CLIENTE ============ */
@@ -7238,8 +7238,8 @@ window._inyectarBotonesExportar = function(){
     header.appendChild(cont);
   }
 };
-setTimeout(function(){ try { window._inyectarBotonesExportar(); } catch(_){} }, 800);
-setInterval(function(){ try { if (!document.getElementById("tubcorExportBtns")) window._inyectarBotonesExportar(); } catch(_){} }, 2500);
+setTimeout(function(){ try { window._inyectarBotonesExportar(); } catch(_){} }, 50);
+setInterval(function(){ try { if (!document.getElementById("tubcorExportBtns")) window._inyectarBotonesExportar(); } catch(_){} }, 6000);
 // ===== FIN MÓDULO EXPORTAR RESPALDOS =====
 
 

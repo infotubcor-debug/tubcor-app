@@ -288,6 +288,6 @@ window.__editarEcheq = function(id){
 
   setInterval(function(){
     try { injectEcheqEditButtons(); setupEcheqCancelBtn(); setupCliButtons(); updateCliButtons(); } catch(_){}
-  }, 2500);
+  }, 5000);
 })();
 // ===== FIN MÓDULO eCHEQS EDIT + CLIENTES SOLO LECTURA =====

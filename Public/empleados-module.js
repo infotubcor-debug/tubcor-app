@@ -464,7 +464,7 @@ function injectReciboEditButtons(){
       setEmpReadonlyTitle(emp);
     }
     updateEmpButtons();
-    setTimeout(function(){ injectReciboEditButtons(); injectHoraExtraEditButtons(); }, 800);
+    setTimeout(function(){ injectReciboEditButtons(); injectHoraExtraEditButtons(); }, 50);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -472,6 +472,6 @@ function injectReciboEditButtons(){
 
   setInterval(function(){
     try { injectReciboEditButtons(); injectHoraExtraEditButtons(); setupAllCancelBtns(); } catch(_){}
-  }, 2000);
+  }, 5000);
 })();
 // ===== FIN MÓDULO EMPLEADOS =====

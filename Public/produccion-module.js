@@ -249,6 +249,6 @@
     }
   };
 
-  setTimeout(function(){ ensureProdUI(); if (typeof renderProduccion === 'function') renderProduccion(); }, 600);
+  setTimeout(function(){ ensureProdUI(); if (typeof renderProduccion === 'function') renderProduccion(); }, 50);
 })();
 // ===== FIN MÓDULO PRODUCCIÓN MULTI-TUBO =====

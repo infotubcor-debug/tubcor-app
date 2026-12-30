@@ -215,6 +215,6 @@
     if (typeof renderFinPagar === 'function') renderFinPagar();
   }, 500);
 
-  setInterval(function(){ try { ajustarAnchoAccion(); } catch(_){} }, 2000);
+  setInterval(function(){ try { ajustarAnchoAccion(); } catch(_){} }, 5000);
 })();
 // ===== FIN MÓDULO POR PAGAR ACCIONES v2 =====

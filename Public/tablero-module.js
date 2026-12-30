@@ -355,7 +355,7 @@
   setInterval(function(){
     try { ensureTableroUI(); wrapModal(); } catch(_){}
     try { var panel=document.getElementById('finsub-tablero'); if (panel && panel.style.display !== 'none') renderTablero(); } catch(_){}
-  }, 1500);
-  setTimeout(function(){ try { ensureTableroUI(); wrapModal(); } catch(_){} }, 600);
+  }, 5000);
+  setTimeout(function(){ try { ensureTableroUI(); wrapModal(); } catch(_){} }, 50);
 })();
 // ===== FIN MÓDULO TABLERO =====

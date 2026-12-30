@@ -202,7 +202,7 @@
     });
   }
 
-  setTimeout(function(){ wrapRecalcular(); bindInputs(); actualizarLogistica(); ocultarMercado(); }, 400);
-  setInterval(function(){ try { wrapRecalcular(); bindInputs(); ocultarMercado(); } catch(_){} }, 1500);
+  setTimeout(function(){ wrapRecalcular(); bindInputs(); actualizarLogistica(); ocultarMercado(); }, 50);
+  setInterval(function(){ try { wrapRecalcular(); bindInputs(); ocultarMercado(); } catch(_){} }, 4000);
 })();
 // ===== FIN MÓDULO LOGÍSTICA HEXAGONAL =====

@@ -736,7 +736,7 @@ if (document.readyState === 'loading') {
           setNotas(id, t);
           bg.remove();
           if (typeof toastMsg === 'function') toastMsg('Notas guardadas', 'ok');
-          setTimeout(inyectarPanel, 200);
+          setTimeout(inyectarPanel, 50);
         };
         setTimeout(function(){ bg.querySelector('#notasPrivadasExt').focus(); }, 50);
       });
@@ -745,14 +745,14 @@ if (document.readyState === 'loading') {
   }
 
   // Refresco periodico
-  setInterval(function(){ try { inyectarPanel(); } catch(_){} }, 800);
+  setInterval(function(){ try { inyectarPanel(); } catch(_){} }, 3000);
 
   // Hook al switchTab
   if (typeof window.switchTab === 'function' && !window.switchTab.__notasHooked) {
     const orig = window.switchTab;
     const wrapped = function(name){
       const r = orig.apply(this, arguments);
-      if (name === 'presupuestos') setTimeout(inyectarPanel, 300);
+      if (name === 'presupuestos') setTimeout(inyectarPanel, 50);
       return r;
     };
     wrapped.__notasHooked = true;

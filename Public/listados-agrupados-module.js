@@ -176,8 +176,8 @@
     });
   }
 
-  setTimeout(setupAll, 600);
-  setInterval(setupAll, 1200);
+  setTimeout(setupAll, 50);
+  setInterval(setupAll, 5000);
 
   document.addEventListener('click', function(e){
     if (e.target && e.target.closest && e.target.closest('button[data-tab="finanzas"], #finSubTabs button')) {

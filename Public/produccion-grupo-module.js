@@ -134,7 +134,7 @@
     if (tab) setTimeout(function(){ wrapRender(); window.renderHistorialAgrupado(); observar(); }, 150);
   });
 
-  setTimeout(function(){ wrapRender(); window.renderHistorialAgrupado(); observar(); }, 600);
+  setTimeout(function(){ wrapRender(); window.renderHistorialAgrupado(); observar(); }, 50);
   setInterval(function(){
     try { wrapRender(); observar();
       var tbody = $('prHist');
@@ -142,6 +142,6 @@
         window.renderHistorialAgrupado();
       }
     } catch(_){}
-  }, 1500);
+  }, 5000);
 })();
 // ===== FIN MÓDULO PRODUCCIÓN AGRUPADA v2 =====

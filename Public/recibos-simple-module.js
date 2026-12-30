@@ -29,7 +29,7 @@
 
   setInterval(function(){
     try { hideExtraFields(); } catch(_){}
-  }, 2000);
+  }, 5000);
 
   console.log('✅ Módulo recibos simple cargado (Bruto/Descuentos/Costo ocultos).');
 })();
