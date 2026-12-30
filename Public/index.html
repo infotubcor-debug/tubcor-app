@@ -1187,6 +1187,8 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 async function load(){
+  try { if (typeof agregarHeaderUsuario === 'function') agregarHeaderUsuario(); } catch(_){}
+
   const r = await fetch('/api/state', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + SESSION_TOKEN } });
   if (r.status === 401){ localStorage.removeItem('tubcor_session'); SESSION_TOKEN=''; throw new Error('unauthorized'); }
   if (!r.ok && r.status !== 304) throw new Error('Error ' + r.status);
@@ -6010,7 +6012,8 @@ function mostrarLogin(mensaje){
       }
       SESSION_TOKEN = data.token;
       localStorage.setItem('tubcor_session', data.token);
-      bg.remove();
+      try { if (typeof agregarHeaderUsuario === 'function') agregarHeaderUsuario(); } catch(_){}
+bg.remove();
       if (data.mustChangePassword) await mostrarCambioPassword(true);
       await load();
       arrancarApp();
@@ -6121,6 +6124,7 @@ function arrancarApp(){
       console.error('Error en arrancarApp -> ' + fnName + ':', err);
     }
   }
+  _safe('agregarHeaderUsuario');
   if ($('bancoMovFecha') && !$('bancoMovFecha').value) $('bancoMovFecha').value = today();
   if ($('prFecha') && !$('prFecha').value) $('prFecha').value = today();
   if ($('recFecha') && !$('recFecha').value) $('recFecha').value = today();
