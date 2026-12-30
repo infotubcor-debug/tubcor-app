@@ -71,7 +71,7 @@
         var peso = _N(p.pesoPromedio);
         var kg = (cant * peso) / 1000;
         return '<tr>' +
-          '<td>' + _esc(p.fecha) + '</td>' +
+          '<td>' + _formatoFecha(p.fecha) + '</td>' +
           '<td>' + cant.toLocaleString('es-AR') + ' u.</td>' +
           '<td>' + peso.toFixed(1) + ' g</td>' +
           '<td>' + kg.toFixed(2) + ' kg</td>' +

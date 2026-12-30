@@ -238,7 +238,7 @@
         }).join(' · ');
         var detHtml = detItems ? '<br/><span style="font-size:9px;color:#64748b;">' + esc(detItems) + '</span>' : '';
         return '<tr>' +
-          '<td>' + esc(p.fecha) + '</td>' +
+          '<td>' + formatoFecha(p.fecha) + '</td>' +
           '<td>' + esc(p.ofNumero) + ' · ' + esc(p.cliente || '') + detHtml + '</td>' +
           '<td class="num">' + (N(p.cantidad) || 0).toLocaleString('es-AR') + '</td>' +
           '<td class="num">' + (N(p.pesoPromedio) || 0).toFixed(1) + ' g</td>' +

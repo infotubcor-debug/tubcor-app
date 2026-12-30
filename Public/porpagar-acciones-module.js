@@ -108,7 +108,7 @@
       (movs.length ? movs.map(function(m){
         var cta = (st.bancos || []).find(function(b){ return b.id === m.cuentaId; });
         return '<tr>' +
-          '<td>' + _esc(m.fecha) + '</td>' +
+          '<td>' + _formatoFecha(m.fecha) + '</td>' +
           '<td>' + _esc(cta ? cta.nombre : '—') + '</td>' +
           '<td class="num">' + _money(m.importe) + '</td>' +
           '<td>' + _esc(m.concepto || '') + '</td>' +

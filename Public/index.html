@@ -2957,7 +2957,7 @@ function renderCalibrador(){
     pesajes.forEach(item => {
       const p = item.p;
       htmlFinal += '<tr class="fila-grupo-cal-' + diam + '" style="display: ' + (isOpen ? 'table-row' : 'none') + ';">' +
-        '<td><b>' + esc(p.referencia) + '</b><div class="hint">' + esc(p.fecha) + '</div></td>' +
+        '<td><b>' + esc(p.referencia) + '</b><div class="hint">' + formatoFecha(p.fecha) + '</div></td>' +
         '<td>Ø' + p.diametro + ' × ' + p.longitud + '</td>' +
         '<td><div class="hint">P: ' + p.pa + '/' + p.pg + '<br>' + item.fajasHtml + '<br>T: ' + p.ta + '/' + p.tg + '</div></td>' +
         '<td>' + item.espRealTxt + '</td>' +
@@ -3473,7 +3473,7 @@ function renderPresupuestos(){
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
                 <div style="min-width:0">
                   <div style="font-weight:700;font-size:12.5px">${esc(p.numero)} ${p.archivado?'<span class="badge badge-amber" style="font-size:9px">Arch</span>':''}</div>
-                  <div style="font-size:10.5px;color:#64748b">${esc(p.clienteRazonSocial)} · ${esc(p.fecha)}</div>
+                  <div style="font-size:10.5px;color:#64748b">${esc(p.clienteRazonSocial)} · ${formatoFecha(p.fecha)}</div>
                 </div>
                 <span class="badge badge-green">${p.items.length}</span>
               </div>
@@ -4852,7 +4852,7 @@ function renderProduccion(){
     : '<tr><td colspan="4" class="empty">Sin producción registrada.</td></tr>';
   const hist = STATE.produccion.slice().reverse();
   $('prHist').innerHTML = hist.length ? hist.map(p=>`<tr>
-    <td>${esc(p.fecha)}</td>
+    <td>${formatoFecha(p.fecha)}</td>
     <td>${esc(p.ofNumero)} · ${esc(p.cliente||'')}</td>
     <td class="num">${p.cantidad.toLocaleString('es-AR')}</td>
     <td class="num">${(p.pesoPromedio||0).toFixed(1)} g</td>
@@ -4922,7 +4922,7 @@ window.verPagosPresupuesto = function(presId) {
               <thead><tr><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Detalle</th></tr></thead>
               <tbody>
                   ${all.map(x=>`<tr>
-                      <td>${x.fecha}</td>
+                      <td>${formatoFecha(x.fecha)}</td>
                       <td>${x.medio}</td>
                       <td class="right"><b>${money(x.importe)}</b></td>
                       <td style="font-size:11px;color:#64748b;">${esc(x.detalle)}</td>
@@ -5015,7 +5015,7 @@ function renderFinBancos(){
     const signo = esEgr ? '−' : '+';
     const color = esEgr ? '#b91c1c' : '#15803d';
     return `<tr>
-      <td>${esc(m.fecha)}</td>
+      <td>${formatoFecha(m.fecha)}</td>
       <td>${esc(cta ? cta.nombre : '—')}</td>
       <td>${esc(m.tipo)}</td>
       <td>${esc(m.concepto)}</td>
@@ -6778,12 +6778,12 @@ window.abrirModalComprobantes = function(presId){
   var totalPres = subtotalBase * (1 - descPct/100) * (1 + ivaPct/100);
 
   var remHtml = p.remitos.length ? p.remitos.map(function(r){
-    return '<tr><td><b>' + esc(r.numero) + '</b></td><td>' + esc(r.fecha) + '</td><td class="num">' + (N(r.cantidad)||0).toLocaleString("es-AR") + '</td><td>' + esc(r.transporte||"—") + ' <span style="font-size:10px;color:#64748b">' + esc(r.obs||"") + '</span></td><td><button class="btn btn-danger btn-sm" onclick="eliminarRemitoComprobante(\'' + p.id + '\',\'' + r.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
+    return '<tr><td><b>' + esc(r.numero) + '</b></td><td>' + formatoFecha(r.fecha) + '</td><td class="num">' + (N(r.cantidad)||0).toLocaleString("es-AR") + '</td><td>' + esc(r.transporte||"—") + ' <span style="font-size:10px;color:#64748b">' + esc(r.obs||"") + '</span></td><td><button class="btn btn-danger btn-sm" onclick="eliminarRemitoComprobante(\'' + p.id + '\',\'' + r.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
   }).join("") : '<tr><td colspan="5" class="empty">Sin remitos cargados.</td></tr>';
 
   var facHtml = p.facturas.length ? p.facturas.map(function(f){
     var cantTxt = f.cantidad ? (N(f.cantidad).toLocaleString("es-AR") + " u.") : "";
-    return '<tr><td><b>' + esc(f.tipo + " " + f.numero) + '</b></td><td>' + esc(f.fecha) + '</td><td class="num">' + money(f.importe) + (cantTxt ? '<br/><span style="font-size:10px;color:#64748b">' + cantTxt + '</span>' : '') + '</td><td>' + (f.anticipada ? '<span class="badge badge-amber">Anticipo</span> ' : '') + esc((f.remitos||[]).join(", ")) + '</td><td><button class="btn btn-danger btn-sm" onclick="eliminarFacturaComprobante(\'' + p.id + '\',\'' + f.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
+    return '<tr><td><b>' + esc(f.tipo + " " + f.numero) + '</b></td><td>' + formatoFecha(f.fecha) + '</td><td class="num">' + money(f.importe) + (cantTxt ? '<br/><span style="font-size:10px;color:#64748b">' + cantTxt + '</span>' : '') + '</td><td>' + (f.anticipada ? '<span class="badge badge-amber">Anticipo</span> ' : '') + esc((f.remitos||[]).join(", ")) + '</td><td><button class="btn btn-danger btn-sm" onclick="eliminarFacturaComprobante(\'' + p.id + '\',\'' + f.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
   }).join("") : '<tr><td colspan="5" class="empty">Sin facturas cargadas (venta interna sin factura/remito).</td></tr>';
 
   var remChecks = p.remitos.length ? p.remitos.map(function(r){
@@ -6939,7 +6939,7 @@ window.renderFinComprobantes = function(){
       return '<tr>' +
         '<td><b>' + esc(p.numero) + '</b><br/><span style="font-size:10px;color:#64748b">' + esc(p.ordenNumero || "") + '</span></td>' +
         '<td>' + esc(p.clienteRazonSocial) + '</td>' +
-        '<td>' + esc(p.fecha) + '</td>' +
+        '<td>' + formatoFecha(p.fecha) + '</td>' +
         '<td class="num">' + cantPres.toLocaleString("es-AR") + '</td>' +
         '<td class="num">' + cantRem.toLocaleString("es-AR") + ' (' + rems.length + ' rem.)</td>' +
         '<td class="num">' + (cantFac ? cantFac.toLocaleString("es-AR") + ' u.<br/><span style="font-size:10px;color:#64748b">' + money(impFac) + '</span>' : '—') + '</td>' +

@@ -427,7 +427,7 @@ window.abrirModalComprobantes = function(presId){
       return 'Ø' + L.item.diametro + '×' + L.item.longitud + ': ' + L.cantidad.toLocaleString('es-AR') + ' u.';
     }).join('<br/>');
     var totalQ = lines.reduce(function(s,L){ return s + L.cantidad; }, 0);
-    return '<tr><td><b>' + esc(r.numero) + '</b></td><td>' + esc(r.fecha) + '</td>' +
+    return '<tr><td><b>' + esc(r.numero) + '</b></td><td>' + formatoFecha(r.fecha) + '</td>' +
       '<td style="font-size:11px;">' + linesHtml + '<br/><b>Total: ' + totalQ.toLocaleString('es-AR') + ' u.</b></td>' +
       '<td>' + esc(r.transporte||'—') + ' <span style="font-size:10px;color:#64748b">' + esc(r.obs||'') + '</span></td>' +
       '<td><button class="btn btn-danger btn-sm" onclick="eliminarRemitoComprobante(\'' + p.id + '\',\'' + r.id + '\')"><i class="fa-solid fa-trash"></i></button></td></tr>';
@@ -439,7 +439,7 @@ window.abrirModalComprobantes = function(presId){
       var it = (p.items || [])[fi.itemIdx];
       return (it ? window._getItemDesc(it) : 'Ítem') + ' x ' + (N(fi.cantidad)||0);
     }).join('<br/>') : '';
-    return '<tr><td><b>' + esc(f.tipo + ' ' + f.numero) + '</b></td><td>' + esc(f.fecha) + '</td>' +
+    return '<tr><td><b>' + esc(f.tipo + ' ' + f.numero) + '</b></td><td>' + formatoFecha(f.fecha) + '</td>' +
       '<td>' + esc(cantTxt) + (detItems ? '<br/><span style="font-size:10px;color:#64748b">' + detItems + '</span>' : '') + '</td>' +
       '<td class="num">' + money(f.importe) + '</td>' +
       '<td>' + (f.anticipada ? '<span class="badge badge-amber">Anticipo</span> ' : '') + esc((f.remitos||[]).join(', ')) + '</td>' +
@@ -705,7 +705,7 @@ window.renderFinComprobantes = function(){
       return '<tr>' +
         '<td><b>' + esc(p.numero) + '</b><br/><span style="font-size:10px;color:#64748b">' + esc(p.ordenNumero || '') + '</span></td>' +
         '<td>' + esc(p.clienteRazonSocial) + '</td>' +
-        '<td>' + esc(p.fecha) + '</td>' +
+        '<td>' + formatoFecha(p.fecha) + '</td>' +
         '<td class="num">' + cantPres.toLocaleString('es-AR') + '</td>' +
         '<td class="num">' + cantRem.toLocaleString('es-AR') + ' (' + rems.length + ' rem.)</td>' +
         '<td class="num">' + (cantFac ? cantFac.toLocaleString('es-AR') + ' u.<br/><span style="font-size:10px;color:#64748b">' + money(impFac) + '</span>' : '—') + '</td>' +
