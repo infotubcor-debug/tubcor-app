@@ -1427,7 +1427,7 @@ function modeloFisico({diametroInterno, longitud, capas}){
     const tabla = (STATE.config && STATE.config.espesoresPorGramaje) || { 130: 0.15, 170: 0.20, 246: 0.30, 357: 0.50, 408: 0.70 };
     const espesorPorTabla = tabla[String(g)] != null ? N(tabla[String(g)]) : (g / DENSIDAD_CARTON);
     for (let i=0;i<reps;i++){
-      const t = espesorPorTabla;
+      const t = espesorPorTabla * ((STATE.config && STATE.config.factorEspesor) || 1);
       const dMedio = d + t;
       const circ = Math.PI * dMedio / 1000;
       const Lm = L / 1000;
@@ -7254,5 +7254,6 @@ setTimeout(function(){
 <script src="porpagar-acciones-module.js?v=20261228pp3"></script>
 
 <script src="logistica-module.js?v=20261230log2"></script>
+<script src="espesor-calibrador-module.js?v=20261230esp"></script>
 </body>
 </html>
