@@ -10,7 +10,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -1210,6 +1210,8 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 async function load(){
+  window.__tubcorBooting = true;
+
   try { if (typeof agregarHeaderUsuario === 'function') agregarHeaderUsuario(); } catch(_){}
 
   const r = await fetch('/api/state', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + SESSION_TOKEN } });
@@ -1342,6 +1344,8 @@ window.autoClasificarTipoTubo = function(espesor){
 };
 
 async function save(keys){
+  if (window.__tubcorBooting && !window.__tubcorForzarSave) { window.__tubcorPendingSave = true; return; }
+
   // --- CANDADO DE SEGURIDAD ---
   if ((!STATE.clientes || STATE.clientes.length === 0) && (!STATE.presupuestos || STATE.presupuestos.length === 0)) {
     console.warn('GUARDADO ABORTADO: Se intentó guardar un estado vacío.');
@@ -2559,6 +2563,9 @@ function limpiarCalibrador(){
 }
 
 function recalcularFactoresPorSegmento(){
+  const __oldFactorProcesoStr = JSON.stringify((STATE.config && STATE.config.factorProcesoPorSegmento) || {});
+  const __oldFactorEditStr = JSON.stringify((STATE.config && STATE.config.factorEditadoManualmente) || {});
+
   if (!STATE.catalogo || !STATE.catalogo.length) return;
   const solidos = Math.max(0.10, Math.min(0.90, (N($('solidosAdh').value) || 41)/100));
   const pctInt = (N($('pctAdhSeco').value) || 15)/100;
@@ -2620,7 +2627,7 @@ function recalcularFactoresPorSegmento(){
     STATE.config.factorEditadoManualmente[seg] = false;
   });
 
-  save(['config']);
+  if (JSON.stringify((STATE.config && STATE.config.factorProcesoPorSegmento) || {}) !== __oldFactorProcesoStr || JSON.stringify((STATE.config && STATE.config.factorEditadoManualmente) || {}) !== __oldFactorEditStr) { save(['config']); }
   const f = STATE.config.factorProcesoPorSegmento;
   if ($('factorLiviano') && document.activeElement !== $('factorLiviano')) $('factorLiviano').value = N(f.liviano || 0.822).toFixed(3);
   if ($('factorSemipesado') && document.activeElement !== $('factorSemipesado')) $('factorSemipesado').value = N(f.semipesado || 1.000).toFixed(3);
@@ -5964,10 +5971,10 @@ function switchTab(name){
   if (name === 'of') { renderOF(); try { renderTotalesMesOF(); } catch(_){} }
   if (name === 'produccion') renderProduccion();
   if (name === 'catalogo') renderCatalogo();
-  if (name === 'finanzas'){ renderFinanzas(); renderFinBancos(); renderFinEcheqs(); renderFinCobrar(); renderFinPagar(); renderFinConciliacion(); }
+  if (name === 'finanzas'){ try { cargarSelectoresBancos(); } catch(_){} renderFinanzas(); renderFinBancos(); renderFinEcheqs(); renderFinCobrar(); renderFinPagar(); renderFinConciliacion(); try { if (typeof renderFinComprobantes === 'function') renderFinComprobantes(); } catch(_){} }
   if (name === 'calibrador'){ calPrevia(); renderCalibrador(); try { renderTablasEspesores(); } catch(_){} try { recalcularFactoresPorSegmento(); } catch(_){} }
   if (name === 'clientes'){ renderClientes(); cargarSelectoresClientes(); }
-  if (name === 'empleados'){ renderEmpleados(); llenarSelectPeriodos(); llenarSelectCuentasPago(); }
+  if (name === 'empleados'){ renderEmpleados(); llenarSelectPeriodos(); try { if (STATE.config.empleadoSeleccionadoId) seleccionarEmpleado(STATE.config.empleadoSeleccionadoId); } catch(_){} llenarSelectCuentasPago(); }
   window.scrollTo({top:0, behavior:'smooth'});
 }
 document.addEventListener('click', (e)=>{
@@ -5983,6 +5990,7 @@ async function iniciarAuth(){
       arrancarApp();
       return;
     } catch (_){
+      window.__tubcorBooting = false;
       SESSION_TOKEN = '';
       localStorage.removeItem('tubcor_session');
     }
@@ -6156,7 +6164,7 @@ function arrancarApp(){
 
   if ($('obsPresupuesto')){
     STATE.config = STATE.config || {};
-    STATE.config.obsPresupuestoDefault = "Condiciones comerciales:\n- Forma de pago: 50% de anticipo al confirmar el pedido, 50% contra retiro.\n- Descuento por pago adelantado: 5% sobre el subtotal neto (abonando el 100% antes de fabricar).\n- Aceptamos transferencia bancaria o efectivo.\n- El transporte y/o flete es a cargo del cliente. No realizamos despachos ni envíos.\n- El retiro es por planta: Camino Santa Bárbara 1448, CP 5014, Córdoba.\n- Precios expresados en pesos, netos + IVA.";
+    /* obsPresupuestoDefault se mantiene desde load() */
     if (!$('obsPresupuesto').value.trim()) $('obsPresupuesto').value = STATE.config.obsPresupuestoDefault;
     if (!$('obsPresupuesto').__obsHooked){
       $('obsPresupuesto').addEventListener('input', function(){
@@ -6168,38 +6176,29 @@ function arrancarApp(){
   }
   if ($('calFactor')) $('calFactor').value = N(STATE.config.factorProceso).toFixed(3) || '1.000';
   _safe('limpiarIngenieria');
-  _safe('limpiarCalibrador');
   _safe('cargarSelectoresClientes');
   _safe('cargarSelectoresBancos');
   _safe('cargarProveedores');
   _safe('renderPendientes');
   _safe('renderStockPendientes');
-  _safe('renderPresupuestos');
-  _safe('renderOF');
-  _safe('renderTotalesMesOF');
-  _safe('renderProduccion');
-  _safe('renderFinanzas');
-  _safe('renderFinBancos');
-  _safe('renderFinEcheqs');
-  _safe('renderFinCobrar');
-  _safe('renderFinPagar');
-  _safe('renderFinConciliacion');
-  _safe('renderFinComprobantes');
-  _safe('renderClientes');
-  _safe('renderEmpleados');
-  _safe('renderCalibrador');
-  _safe('renderTablasEspesores');
   _safe('recalcularFactoresPorSegmento');
   _safe('renderSelectorRecetas');
   _safe('renderListaRecetas');
   _safe('recalcular');
   _safe('calPrevia');
-  if (STATE.config.empleadoSeleccionadoId) _safe(function(){ seleccionarEmpleado(STATE.config.empleadoSeleccionadoId); });
+  if (STATE.config.empleadoSeleccionadoId && document.getElementById('tab-empleados') && document.getElementById('tab-empleados').classList.contains('active')) _safe(function(){ seleccionarEmpleado(STATE.config.empleadoSeleccionadoId); });
   const fp = N(STATE.config.factorProceso);
   if (fp && fp !== 1 && $('calFactorInfo')) $('calFactorInfo').textContent = 'Factor vigente: ' + fp.toFixed(3) + ' (calibrado históricamente).';
   _safe('agregarHeaderUsuario');
   setInterval(checkForUpdates, 5000);
   window.addEventListener('focus', checkForUpdates);
+  setTimeout(function(){
+    window.__tubcorBooting = false;
+    if (window.__tubcorPendingSave) {
+      window.__tubcorPendingSave = false;
+      try { save(['config']); } catch(_){}
+    }
+  }, 800);
 }
 
 function agregarHeaderUsuario(){
@@ -6619,7 +6618,8 @@ window.abrirPresupuestoDesdeCliente = function(id){
   setTimeout(function(){ try { renderPresupuestos(); } catch(_){} }, 150);
 };
 
-document.addEventListener('DOMContentLoaded', iniciarAuth);
+/* Arranque inmediato: no esperar a que carguen los módulos diferidos */
+try { iniciarAuth(); } catch(_){}
 
 // ===== MÓDULO COMPROBANTES (FACTURAS Y REMITOS) =====
 window._getUnidadesPres = function(p){
