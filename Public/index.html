@@ -6012,7 +6012,7 @@ function mostrarLogin(mensaje){
       if (data.mustChangePassword) await mostrarCambioPassword(true);
       await load();
       arrancarApp();
-      toast('Bienvenido', 'ok');
+      setTimeout(function(){ toast('Bienvenido','ok'); }, 1200);
     } catch (e) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
@@ -6483,28 +6483,47 @@ window.cargarTuboEnIngenieria = function(codigo) {
 window.editarTuboCatalogo = function(busqueda){
   const c = (STATE.catalogo||[]).find(x => x.id === busqueda || x.codigo === busqueda);
   if (!c) { toast('No se encontró el tubo', 'err'); return; }
-  const nuevoPeso = prompt('Peso Real (en gramos):', c.pesoRealG);
-  if (nuevoPeso !== null && !isNaN(parseFloat(nuevoPeso))) {
-    const pesoLimpio = Math.round(parseFloat(nuevoPeso));
-    const nuevoCodigo = c.diametro + '-' + c.longitud + '-' + pesoLimpio;
 
-    const nuevoPrecio = prompt('Precio de Lista (Unitario):', c.precioListaUnit || 0);
-    if (nuevoPrecio !== null && !isNaN(parseFloat(nuevoPrecio))) {
-      c.precioListaUnit = parseFloat(nuevoPrecio);
-    }
+  const pesoStr = prompt('Peso Real (en gramos):', c.pesoRealG);
+  if (pesoStr === null) return;
+  const pesoNum = parseFloat(String(pesoStr).replace(',', '.'));
+  if (isNaN(pesoNum) || pesoNum <= 0) return toast('Peso inválido', 'err');
+  const pesoLimpio = Math.round(pesoNum);
+  const nuevoCodigo = c.diametro + '-' + c.longitud + '-' + pesoLimpio;
 
-    if (pesoLimpio !== c.pesoRealG || c.codigo !== nuevoCodigo) {
-      const check = confirm('⚠️ CONFIRMAR CAMBIO:\n\nPeso: ' + c.pesoRealG + 'g -> ' + pesoLimpio + 'g\nCódigo: ' + c.codigo + ' -> ' + nuevoCodigo);
-      if (!check) return;
-    }
-
-    c.pesoRealG = pesoLimpio;
-    c.codigo = nuevoCodigo;
-    save(['catalogo']);
-    renderCatalogo();
-    try { recalcularFactoresPorSegmento(); } catch(_){}
-    toast('Tubo actualizado en catálogo', 'ok');
+  const precioStr = prompt('Precio de Lista (Unitario):', c.precioListaUnit || 0);
+  if (precioStr === null) return;
+  const precioNum = parseFloat(String(precioStr).replace(',', '.'));
+  if (!isNaN(precioNum) && precioNum >= 0) {
+    c.precioListaUnit = Math.round(precioNum * 100) / 100;
   }
+
+  const espActual = (c.espesorReal != null && c.espesorReal > 0) ? c.espesorReal : '';
+  const espStr = prompt('Espesor real medido en mm (dejar vacío para usar tabla teórica):', espActual);
+  if (espStr === null) return;
+  if (String(espStr).trim() === '') {
+    c.espesorReal = null;
+  } else {
+    const espNum = parseFloat(String(espStr).replace(',', '.'));
+    if (isNaN(espNum) || espNum <= 0) return toast('Espesor inválido', 'err');
+    c.espesorReal = Math.round(espNum * 100) / 100;
+  }
+
+  if (pesoLimpio !== c.pesoRealG || c.codigo !== nuevoCodigo) {
+    const check = confirm('⚠️ CONFIRMAR CAMBIO:\n\nPeso: ' + c.pesoRealG + 'g -> ' + pesoLimpio + 'g\nCódigo: ' + c.codigo + ' -> ' + nuevoCodigo);
+    if (!check) return;
+  }
+
+  c.pesoRealG = pesoLimpio;
+  c.codigo = nuevoCodigo;
+
+  save(['catalogo']);
+  renderCatalogo();
+  try { recalcularFactoresPorSegmento(); } catch(_){}
+  if (typeof window.recalcularFactorEspesor === 'function') {
+    try { window.recalcularFactorEspesor({ silent: true, noRecalc: false }); } catch(_){}
+  }
+  toast('Tubo actualizado en catálogo', 'ok');
 };;
 
 window.renderPresupuestosCliente = function(){
