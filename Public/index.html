@@ -6298,7 +6298,7 @@ window.renderCatalogo = function(){
   const diametros = Object.keys(tree).sort((a,b) => Number(a) - Number(b));
 
   if (!diametros.length) {
-    tb.innerHTML = '<tr><td colspan="7" class="empty">No hay tubos en el catálogo.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="9" class="empty">No hay tubos en el catálogo.</td></tr>';
     return;
   }
 
@@ -6313,7 +6313,7 @@ window.renderCatalogo = function(){
     
     // 1. Fila Header del Diámetro
     htmlFinal += '<tr style="background:#e2e8f0; cursor:pointer; border-top:1px solid #cbd5e1;" onclick="toggleDiamCat(\'' + d + '\')">' +
-      '<td colspan="7" style="text-align:left; font-weight:800; color:#0f172a; padding:10px 12px;">' +
+      '<td colspan="9" style="text-align:left; font-weight:800; color:#0f172a; padding:10px 12px;">' +
         '<span style="font-size:10px; margin-right:8px; color:#475569;">' + chevronD + '</span> ' +
         'Ø ' + d + ' mm <span style="font-size:10px; font-weight:600; color:#64748b; margin-left:8px;">(' + totalTubos + ' tubos)</span>' +
       '</td>' +
@@ -6333,7 +6333,7 @@ window.renderCatalogo = function(){
       
       // 2. Fila Header del Largo (con sangría)
       htmlFinal += '<tr style="background:#f8fafc; cursor:pointer;" onclick="toggleLenCat(\'' + d + '\', \'' + l + '\')">' +
-        '<td colspan="7" style="text-align:left; font-weight:700; color:#334155; padding:8px 12px 8px 32px; border-bottom:1px solid #e2e8f0;">' +
+        '<td colspan="9" style="text-align:left; font-weight:700; color:#334155; padding:8px 12px 8px 32px; border-bottom:1px solid #e2e8f0;">' +
           '<span style="font-size:10px; margin-right:8px; color:#64748b;">' + chevronL + '</span> ' +
           'Largo ' + l + ' mm <span style="font-size:9.5px; font-weight:600; color:#94a3b8; margin-left:6px;">(' + tubos.length + ' variantes)</span>' +
         '</td>' +
@@ -6352,8 +6352,10 @@ window.renderCatalogo = function(){
         
         htmlFinal += '<tr>' +
           '<td style="padding-left: 24px;"><b style="color:#15803d">' + esc(c.codigo) + '</b></td>' +
-          '<td>' + c.diametro + ' x ' + c.longitud + '<br/><span style="font-size:9px;color:#64748b">Esp: ' + N(c.espesor).toFixed(2) + ' mm</span></td>' +
+          '<td>' + c.diametro + ' x ' + c.longitud + '<br/><span style="font-size:9px;color:#64748b">Esp: ' + N((c.espesorReal && c.espesorReal > 0) ? c.espesorReal : c.espesor).toFixed(2) + ' mm</span></td>' +
           '<td style="text-align:left; font-size:10px;">' + fajas + '</td>' +
+          '<td class="num">' + (N(c.espesor)>0 ? N(c.espesor).toFixed(2) + ' mm' : '—') + '</td>' +
+          '<td class="num" style="font-weight:700; color:#16a34a;">' + (c.espesorReal && c.espesorReal > 0 ? N(c.espesorReal).toFixed(2) + ' mm' : '—') + '</td>' +
           '<td class="num">' + N(c.pesoTeoricoG).toFixed(0) + ' g</td>' +
           '<td class="num" style="font-weight:700; color:#16a34a;">' + N(c.pesoRealG).toFixed(0) + ' g</td>' +
           '<td class="num"><b style="color:#15803d">' + money(c.precioListaUnit || 0) + '</b></td>' +
