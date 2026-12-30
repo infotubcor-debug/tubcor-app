@@ -1233,6 +1233,7 @@ async function load(){
   if (!STATE.config || typeof STATE.config !== 'object') STATE.config = {};
 
   CURRENT_VERSION = data.version;
+  try { const blob = {}; Object.keys(LS).forEach(k => blob[k] = STATE[k]); localStorage.setItem('tubcor_state_cache', JSON.stringify({ state: blob, version: CURRENT_VERSION })); } catch(_){}
   if ($('logFleteInput')) $('logFleteInput').value = STATE.config.fletePalletBsAs || 230000;
   if ($('mktLiviano')) $('mktLiviano').value = STATE.config.precioMktLiviano || 2200;
   if ($('mktSemi')) $('mktSemi').value = STATE.config.precioMktSemi || 1800;
@@ -1366,6 +1367,7 @@ async function save(keys){
     });
     if (r.status === 401){ localStorage.removeItem('tubcor_session'); SESSION_TOKEN=''; location.reload(); return; }
     if (r.ok){ const data = await r.json(); CURRENT_VERSION = data.version; }
+    try { const blob = {}; Object.keys(LS).forEach(k => blob[k] = STATE[k]); localStorage.setItem('tubcor_state_cache', JSON.stringify({ state: blob, version: CURRENT_VERSION })); } catch(_){}
   } catch(e){ console.error('Error guardando:', e); }
   finally { setTimeout(()=>{ savingLocally = false; }, 1500); }
 }
@@ -5984,13 +5986,53 @@ document.addEventListener('click', (e)=>{
 
 /* ========== LOGIN / BOOT ========== */
 async function iniciarAuth(){
+  function _aplicarEstado(data){
+    if (!data || !data.state) return false;
+    Object.keys(LS).forEach(k => {
+      const val = data.state[k];
+      if (val !== undefined && val !== null) {
+        STATE[k] = val;
+      } else {
+        STATE[k] = Array.isArray(STATE[k]) ? [] : {};
+      }
+    });
+    if (!Array.isArray(STATE.pendientesStock)) STATE.pendientesStock = [];
+    if (!STATE.config || typeof STATE.config !== 'object') STATE.config = {};
+    CURRENT_VERSION = data.version || -1;
+    return true;
+  }
+
   if (SESSION_TOKEN){
+    let pintadoDesdeCache = false;
     try {
+      const raw = localStorage.getItem('tubcor_state_cache');
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (_aplicarEstado(cached)) {
+          pintadoDesdeCache = true;
+          arrancarApp();
+        }
+      }
+    } catch(_){}
+
+    try {
+      const versionPrevia = CURRENT_VERSION;
       await load();
-      arrancarApp();
+      try {
+        const blob = {};
+        Object.keys(LS).forEach(k => blob[k] = STATE[k]);
+        localStorage.setItem('tubcor_state_cache', JSON.stringify({ state: blob, version: CURRENT_VERSION }));
+      } catch(_){}
+      if (!pintadoDesdeCache) {
+        arrancarApp();
+      } else if (CURRENT_VERSION !== versionPrevia) {
+        try {
+          const act = document.querySelector('.tab.active');
+          if (act && act.dataset && act.dataset.tab) switchTab(act.dataset.tab);
+        } catch(_){}
+      }
       return;
     } catch (_){
-      window.__tubcorBooting = false;
       SESSION_TOKEN = '';
       localStorage.removeItem('tubcor_session');
     }
@@ -6190,8 +6232,8 @@ function arrancarApp(){
   const fp = N(STATE.config.factorProceso);
   if (fp && fp !== 1 && $('calFactorInfo')) $('calFactorInfo').textContent = 'Factor vigente: ' + fp.toFixed(3) + ' (calibrado históricamente).';
   _safe('agregarHeaderUsuario');
-  setInterval(checkForUpdates, 5000);
-  window.addEventListener('focus', checkForUpdates);
+  if (!window.__tubcorCheckInterval) window.__tubcorCheckInterval = setInterval(checkForUpdates, 5000);
+  if (!window.__tubcorFocusHooked) { window.addEventListener('focus', checkForUpdates); window.__tubcorFocusHooked = true; }
   setTimeout(function(){
     window.__tubcorBooting = false;
     if (window.__tubcorPendingSave) {
