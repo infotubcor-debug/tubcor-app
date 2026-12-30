@@ -96,6 +96,23 @@ table tbody tr:hover{background:#f8fafc}
   .paper-client>div{border-right:none}
 }
 </style>
+
+  <script defer src="tubcor-extension.js"></script>
+  <script defer src="comprobantes-module.js?v=20261224f"></script>
+  <script defer src="tablero-module.js?v=20261224t1"></script>
+  <script defer src="empleados-module.js?v=20261224emp3"></script>
+  <script defer src="empleados-dash-orden-module.js?v=20261228edo2"></script>
+  <script defer src="finanzas-landing.js?v=20261224fin"></script>
+  <script defer src="finanzas-layout-module.js?v=20261228fl"></script>
+  <script defer src="listados-agrupados-module.js?v=20261228lag2"></script>
+  <script defer src="cheques-clientes-module.js?v=20261224cc2"></script>
+  <script defer src="conciliacion-precios-fix.js?v=20261224cp"></script>
+  <script defer src="recibos-simple-module.js?v=20261224rs"></script>
+  <script defer src="produccion-module.js?v=20261224prod"></script>
+  <script defer src="produccion-grupo-module.js?v=20261228pg3"></script>
+  <script defer src="porpagar-acciones-module.js?v=20261228pp3"></script>
+  <script defer src="logistica-module.js?v=20261230log2"></script>
+  <script defer src="espesor-calibrador-module.js?v=20261230esp2"></script>
 </head>
 <body>
 
@@ -119,13 +136,13 @@ table tbody tr:hover{background:#f8fafc}
       <button class="tab" data-tab="finanzas"><i class="fa-solid fa-money-bill-transfer"></i> Finanzas</button>
       <button class="tab" data-tab="empleados"><i class="fa-solid fa-users"></i> Empleados</button>
     </nav>
-  </div>
-
-      <div id="headerUser" style="display:flex;align-items:center;gap:8px;margin-left:10px">
+      <div id="headerUser" style="display:flex;align-items:center;gap:6px;margin-left:8px">
         <span id="syncStatus" style="font-size:10px;color:#64748b" title="Estado de sincronización">●</span>
         <button class="btn btn-secondary btn-sm" onclick="mostrarCambioPassword(false)" title="Cambiar contraseña"><i class="fa-solid fa-key"></i></button>
         <button class="btn btn-secondary btn-sm" onclick="cerrarSesion()" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
       </div>
+    
+  </div>
     </header>
 
 <main class="max-w-[1600px] mx-auto p-4 space-y-4">
@@ -7268,25 +7285,5 @@ setTimeout(function(){
 }, 1200);
 
 </script>
-<script src="tubcor-extension.js">
-
-</script>
-
-<script src="comprobantes-module.js?v=20261224f"></script>
-<script src="tablero-module.js?v=20261224t1"></script>
-<script src="empleados-module.js?v=20261224emp3"></script>
-<script src="empleados-dash-orden-module.js?v=20261228edo2"></script>
-<script src="finanzas-landing.js?v=20261224fin"></script>
-<script src="finanzas-layout-module.js?v=20261228fl"></script>
-<script src="listados-agrupados-module.js?v=20261228lag2"></script>
-<script src="cheques-clientes-module.js?v=20261224cc2"></script>
-<script src="conciliacion-precios-fix.js?v=20261224cp"></script>
-<script src="recibos-simple-module.js?v=20261224rs"></script>
-<script src="produccion-module.js?v=20261224prod"></script>
-<script src="produccion-grupo-module.js?v=20261228pg3"></script>
-<script src="porpagar-acciones-module.js?v=20261228pp3"></script>
-
-<script src="logistica-module.js?v=20261230log2"></script>
-<script src="espesor-calibrador-module.js?v=20261230esp2"></script>
 </body>
 </html>
