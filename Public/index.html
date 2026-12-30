@@ -113,6 +113,31 @@ table tbody tr:hover{background:#f8fafc}
   <script defer src="porpagar-acciones-module.js?v=20261228pp3"></script>
   <script defer src="logistica-module.js?v=20261230log2"></script>
   <script defer src="espesor-calibrador-module.js?v=20261230esp2"></script>
+
+<style id="fixPreviewZoomTabsStyle">
+  /* Vista previa PRES/OF: escalar el papel completo sin tocar los PDFs */
+  #presPaper .paper,
+  #ofPaper .paper {
+    width: 794px !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    zoom: 1.30;
+  }
+  @media (max-width: 1350px) {
+    #presPaper .paper,
+    #ofPaper .paper { zoom: 1.15; }
+  }
+  @media (max-width: 1050px) {
+    #presPaper .paper,
+    #ofPaper .paper { zoom: 1; }
+  }
+
+  /* Evitar que las solapas se corran cuando aparece/desaparece el scroll vertical */
+  html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+  }
+</style>
 </head>
 <body>
 
