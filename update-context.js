@@ -1,10 +1,10 @@
-// update-context.js — Genera el archivo CONTEXTO_TUBCOR.txt actualizado
+// update-context.js — Genera CONTEXTO_TUBCOR.txt actualizado (30/12/2026)
 const fs = require('fs');
 const path = require('path');
 
 const texto = `=============================================================
 TUBCOR — CONTEXTO COMPLETO DEL PROYECTO
-Última actualización: 23/12/2026
+Última actualización: 30/12/2026
 =============================================================
 
 ## 1. INFORMACIÓN GENERAL
@@ -17,82 +17,126 @@ App: https://tubcor-app.onrender.com
 Supabase ref: crkhdmpwvvozguyywrem
 
 ## 2. ARQUITECTURA Y REGLAS DE CÓDIGO (CRÍTICO)
-- Frontend principal: HTML + Tailwind + JS vanilla en \`Public/index.html\`.
-- Extensión de paneles extra: \`Public/tubcor-extension.js\` (evolución PE, paneles de precios/GF en Ingeniería y Producción). Se carga al final de \`index.html\`.
-- Backend: Node.js + Express (\`server.js\`).
-- Base de datos: Supabase (tablas \`state\` y \`users\`).
+- Frontend principal: HTML + Tailwind + JS vanilla en 'Public/index.html'.
+- Backend: Node.js + Express ('server.js').
+- Base de datos: Supabase (tablas 'state' y 'users').
+- Módulos externos en 'Public/' cargados con <script src="...">:
+  - tubcor-extension.js
+  - comprobantes-module.js (v4)
+  - produccion-module.js
+  - tablero-module.js
+  - empleados-module.js
+  - empleados-dash-orden-module.js
+  - cheques-clientes-module.js
+  - conciliacion-precios-fix.js
+  - recibos-simple-module.js
+  - produccion-grupo-module.js
+  - listados-agrupados-module.js
+  - finanzas-layout-module.js
+  - logistica-module.js
 - REGLAS DE SCRIPTING:
-  - NUNCA usar replace() global con $ o multi-línea sin cuidado (falla por CRLF). Usar slice + indexOf / regex controlada / conteo de llaves \`{}\`.
-  - Todo módulo JS nuevo debe inyectarse DENTRO del \`<script>\` principal inline (donde está \`renderFinanzas\`), nunca en un \`<script src=...>\`.
-  - Si se rompe un HTML/diseño por reemplazo incorrecto: recuperar la sección sana con \`git show <hash>:Public/index.html\` e inyectar solo lo necesario.
-  - Validar siempre sintaxis de los scripts inline con \`new Function(code)\` antes de guardar.
-  - En \`load()\`: forzar \`cache: 'no-store'\` en \`fetch('/api/state')\`, tolerar 304, y asegurar que las claves de \`LS\` existan (array/objeto) para no cortar la carga.
-  - En \`arrancarApp()\`: blindar cada render/llamada con try/catch (\`_safe\`) para que un error en una sección no impida cargar el resto ni dibujar el botón de salir.
-- Workflow Git: \`git add -A\` -> \`git commit -m "..."\` -> \`git pull --no-edit\` -> \`git push\`. Render hace deploy automático.
+  - NUNCA usar replace() global con $ o multi-línea sin cuidado (falla por CRLF). Usar slice + indexOf, regex controlada o conteo de llaves.
+  - Todo módulo JS nuevo debe inyectarse dentro del <script> principal inline (donde está renderFinanzas), nunca en un <script src=...>.
+  - Si se rompe un HTML/diseño: recuperar la sección sana desde git show <hash>:Public/index.html e inyectar solo lo necesario.
+  - Validar siempre sintaxis de scripts inline con new Function(code) antes de guardar.
+  - En load(): forzar cache 'no-store' en fetch('/api/state'), tolerar 304, y asegurar claves de LS.
+  - En arrancarApp(): blindar cada render con try/catch para que un error no impida cargar el resto ni dibujar el botón de salir.
+- Workflow Git: 'git add -A' -> 'git commit -m "..."' -> 'git pull --no-edit' -> 'git push'.
+- IMPORTANTE: NO usar 'del *.js' en la raíz (borra server.js). Borrar solo archivos puntuales o 'del fix-*.js' / 'del diag-*.js'.
 
 ## 3. SEGURIDAD Y RESPALDOS (AUDITADO)
-- Login real en backend (\`/api/auth/login\` contra tabla \`users\` con scrypt). Token en localStorage. \`requireAuth\` protege \`/api/state\`.
-- Supabase: proyecto activo en organización \`tubcor-db\` (la org \`TUBCOR\` está vacía).
-- Cron-job.org: tarea "Ping TUBCOR Supabase" apuntando a \`https://crkhdmpwvvozguyywrem.supabase.co/auth/v1/health\` todos los días 4:00 hs (200 OK).
-- **Exportación de respaldos en la App:** botones arriba a la derecha (junto a las pestañas):
-  - **JSON:** descarga \`TUBCOR_backup_AAAA-MM-DD.json\` con todo \`STATE\`.
-  - **Excel:** descarga \`TUBCOR_Planilla_AAAA-MM-DD.xlsx\` (SheetJS CDN on-demand) con hojas: Clientes, Catálogo, Presupuestos, Movimientos Bancos, eCheqs y Producción (real vs teórico).
-- Backups GitHub: workflow \`backup.yml\` activo los lunes.
+- Login real en backend (/api/auth/login contra tabla users con scrypt). Token en localStorage. requireAuth protege /api/state.
+- Supabase: proyecto activo en organización 'tubcor-db'.
+- Cron-job.org: ping a 'https://crkhdmpwvvozguyywrem.supabase.co/auth/v1/health' todos los días 4:00 hs.
+- Exportación de respaldos en la App (botones arriba a la derecha):
+  - JSON: descarga TUBCOR_backup_AAAA-MM-DD.json con todo STATE.
+  - Excel: descarga TUBCOR_Planilla_AAAA-MM-DD.xlsx (SheetJS on-demand) con hojas Clientes, Catálogo, Presupuestos, Movimientos Bancos, eCheqs y Producción.
+- Backups GitHub: workflow backup.yml activo los lunes.
 
-## 4. ESTADO ACTUAL DE LAS PESTAÑAS
+## 4. ESTADO ACTUAL DE LAS PESTAÑAS Y MÓDULOS
 
-- **INGENIERÍA:**
+- INGENIERÍA:
   - Cálculo de costos, matriz, logística, factor de proceso.
-  - **Guardar en Catálogo:** botón \`guardarTuboEnCatalogoDirecto()\` (sin cliente ni presupuesto), respeta variantes por proveedor (\`fabPrinc\`, \`fabTapa\`, \`fab\` rellenos).
-  - **Agregar a Stock:** botón \`agregarItemStock()\` + caja borrador amarilla \`#stockPendientesBox\` (\`STATE.pendientesStock\`) para armar OF independiente de Presupuesto.
-  - **Memoria Cero:** limpia \`__pesoRealForzado\` y \`__tubcorPrecioUnitManual\` al tipear coeficiente o agregar al carrito.
-  - **Carga desde Catálogo:** flechita verde inyecta precio unitario y calcula coeficiente equivalente (\$/kg).
+  - Selector de Mercado / Ventaja logística OCULTO (no participa más del precio).
+  - 'Guardar en Catálogo': guarda tubo directo sin cliente ni presupuesto, respeta variantes por proveedor.
+  - 'Agregar a Stock': borrador para OF de stock sin presupuesto.
+  - Memoria Cero: limpia __pesoRealForzado y __tubcorPrecioUnitManual al tipear coeficiente o agregar al carrito.
+  - Carga desde Catálogo (flechita verde): usa ID o código, inyecta precio unitario y calcula coeficiente equivalente.
+  - Logística Bs As a Cba (logistica-module.js):
+    - Pallet base 1000x1200, altura máx. 2000, empaque hexagonal.
+    - Calcula automáticamente si conviene Vertical (parados) u Horizontal (acostados).
+    - Flete por pallet (configurable en logFleteInput, por defecto usa config.fletePalletBsAs).
+    - Coeficiente sugerido único = (precio mercado $/kg + flete por kg) * 0.95.
+    - Cartel visible de orientación (verde Vertical / azul Horizontal) con capas/camas, tubos por capa/sección y peso del pallet lleno.
+    - El coefAplicado por defecto en recalcular() usa window.__tubcorCoefSugeridoLogistica.
+  - Precios de insumos y Gastos Fijos: Guardar / actualizar usan el mes elegido en el selector (fix en conciliacion-precios-fix.js).
 
-- **CATÁLOGO:**
+- CATÁLOGO:
   - Árbol Ø -> Largo -> Tubos. Variantes por proveedor.
-  - Muestra \`precioListaUnit\` (unitario), actualizado por último presupuesto. Lápiz edita peso real y precio unitario.
-  - Calibrador oculto (lee pesos reales del catálogo).
+  - Muestra precioListaUnit (unitario).
+  - Eliminar/Editar/Cargar usan ID único (no código) para no borrar duplicados con mismo código.
+  - Al catalogar desde 'Agregar a la lista' guarda precioListaUnit y coefLista si están calculados.
 
-- **OF (ÓRDENES DE FABRICACIÓN):**
-  - Layout: lista izquierda (acordeón por mes, sin scroll interno), vista previa derecha, totales abajo.
-  - Botón **"+ Stock"** y etiqueta \`STOCK\` (\`esStock: true\`). Botón **Asignar a Cliente** (\`asignarClienteAStockOF\`) convierte OF de stock en PRES normal (\`ivaPct: 21\`, observaciones estándar).
-  - Suma global de todas las OF tildadas (sin filtro de mes). Doble tabla de consumos (Ancho/Gramaje y Por Gramaje con colores) + adhesivos húmedo/seco + tubos a fabricar y paquetes.
-
-- **PRESUPUESTOS:**
+- PRESUPUESTOS:
   - Acordeón por mes, lista izquierda y documento derecha.
-  - IVA dinámico solo **21% y 0%** (se quitó 10,5%). Descuento pronto pago.
-  - PDF con empaquetado estandarizado ("Empaquetado hexagonal de 19 unidades..."). Cálculos con centavos congelados.
+  - IVA dinámico solo 21% y 0% (sin 10.5%).
+  - PDF con empaquetado hexagonal estandarizado.
 
-- **FINANZAS:**
-  - **Por cobrar (8 KPIs en 2 filas):**
-    - Fila 1: Total por cobrar · Por cobrar c/IVA 21% (con factura) · Por cobrar s/IVA 0% (sin factura) · Vencido +30 días.
-    - Fila 2: Cobrado MES con factura · Cobrado MES sin factura · Cobrado AÑO con factura · Cobrado AÑO sin factura. (Cobrado usa fecha de movBancos/eCheqs y clasifica por presencia de \`p.facturas\`).
-  - Tabla Saldos por documento (filtra archivados y saldos <= \$0,10). Botones: **Cobrar**, **Comp.**, **Pagos**, **Cerrar** (anula saldo restante y archiva).
-  - **Comprobantes (solapa):** lista presupuestos activos con estado (Venta interna / Con remito sin factura / Facturado parcial / Facturado completo).
-    - Múltiples **Remitos** (\`p.remitos\`): al guardar, \`sincronizarProduccionRemitos()\` suma automáticamente la diferencia a \`STATE.produccion\` sin duplicar.
-    - Múltiples **Facturas A/B** (\`p.facturas\`) parciales o totales, importe auto-calculado editable, CAE, check pago anticipado, asociación a remitos.
-    - No auto-archiva al cobrar factura parcial hasta completar unidades (salvo botón Cerrar).
-  - **eCheqs:** \`cobradoDocumento()\` cuenta todo eCheq del presupuesto desde que ingresa (en cartera). \`acreditarEcheq()\` acredita valor nominal completo a Bancos. Impuestos/comisiones se ajustan luego en **Conciliación** ("Actualizar saldo real").
-  - **Cobro con excedente:** en \`registrarCobro()\` detecta si paga de más y ofrece guardar en \`STATE.saldosAFavor\` (pendiente de persistencia en LS y UI para aplicarlo).
+- OF (ÓRDENES DE FABRICACIÓN):
+  - Acordeón por mes, lista izquierda, vista previa derecha, totales abajo.
+  - Botón '+ Stock' y etiqueta STOCK; botón 'Asignar a Cliente' convierte OF stock en PRES normal.
+  - Suma global de OF tildadas; doble tabla de consumos (Ancho/Gramaje y Por Gramaje) + adhesivos.
 
-- **PRODUCCIÓN:**
-  - Registro mensual: \`kg de tubos (real)\` = \`cantidad × pesoPromedio / 1000\`; debajo muestra \`Teórico (fórmula)\` y \`Desvío real kg / %\`.
-  - Historial con kg reales. Consumos de cartón/adhesivo por fórmula.
-  - **Evolución hacia el Punto de Equilibrio** (en \`tubcor-extension.js\`): usa \`pesoPromedio\` real con fallback a teórico.
+- PRODUCCIÓN:
+  - Registro manual multi-tubo por ítem (produccion-module.js): tabla con Cant. fabricada y peso real por tubo.
+  - Historial agrupado por OF (produccion-grupo-module.js) con desglose expandible.
+  - KPI de real vs teórico y desvío.
+  - Evolución PE (tubcor-extension.js) usa pesoPromedio real con fallback a teórico.
 
-## 5. PENDIENTES (Para el próximo chat)
-- **Saldos a favor de clientes (ÚNICO PENDIENTE ACTIVO):**
-  - Persistir \`saldosAFavor\` en \`LS\` (hoy no está en \`LS\`, por lo que no se guarda en Supabase).
-  - Mostrar saldo a favor disponible en Clientes.
-  - Permitir aplicar saldo a favor como pago en un presupuesto/cobro (descontando deuda y marcando consumido el crédito).
+- FINANZAS:
+  - Resumen de ingresos y egresos movido ARRIBA, debajo de las solapas, visible en todas las sub-solapas (finanzas-layout-module.js).
+  - Por cobrar: 8 KPIs (Total, c/IVA21, s/IVA0, Vencido; Cobrado MES c/s factura, Cobrado AÑO c/s factura). Acciones Cobrar/Comp/Pagos/Cerrar.
+  - Por pagar: acciones Pagar, Pagos, Comp. (editar), Cerrar (con diferencia), Eliminar (porpagar-acciones-module.js v2). Tabla a ancho completo debajo de los KPIs.
+  - Comprobantes (comprobantes-module.js v4): remitos multi-ítem, facturas A/B parciales, precio unitario editable, pago anticipado, cálculo de pendientes.
+  - eCheqs: cobradoDocumento cuenta eCheq desde recepción; acreditar por valor nominal; impuestos/comisiones se ajustan en Conciliación; edición de eCheqs (lápiz).
+  - Conciliación: actualizarSaldoReal corrige signo (ingreso si dif>0, ajuste si dif<0).
+  - Rentabilidad / Tablero (tablero-module.js): ventas entregadas (remitos + entregas internas), costo variable, margen, GF, EBITDA simple, flujo caja, CxC/CxP, PE mensual/avance, stock aprox., facturado, eCheqs.
+  - Listados de Finanzas agrupados por mes (listados-agrupados-module.js) en Bancos, eCheqs, Por pagar, Por cobrar, Comprobantes.
 
-## 6. DESCARTADOS / NO HACER
-- Avisos/circular masiva y aumento masivo por suba de cartón.
-- Sufijo de proveedor en código de catálogo.
+- EMPLEADOS:
+  - Formulario solo lectura al seleccionar; botón Editar empleado; Cancelar edición.
+  - Recibos simplificados (recibos-simple-module.js): solo Período, Fecha, Neto y Archivo.
+  - Editar recibos, transferencias y horas extra con lápiz y botón Cancelar (empleados-module.js + fix-cancel-buttons.js).
+  - Dashboard laboral agrupado por año (empleados-dash-orden-module.js) con totales Neto/Pagado/Pendiente por año.
+  - Recibos / pagos / horas extra editables.
+
+- CLIENTES:
+  - Formulario solo lectura al seleccionar; botón Editar cliente; Cancelar (cheques-clientes-module.js).
+  - Muestra saldo a favor disponible (badge) y aviso en la ficha.
+
+## 5. CAMBIOS REALIZADOS EN ESTA SESIÓN (30/12/2026)
+- Logística: palletizado hexagonal vertical/horizontal, base 1000x1200, altura 2000, flete por pallet, coeficiente sugerido único y cartel de orientación.
+- Se ocultó el selector Mercado/Ventaja logística y se quitó ' / Mercado' del label de ajuste de precio.
+- Catálogo: eliminar/editar/cargar por ID único, guardar precio unitario al catalogar.
+- Se agregó botón Cancelar en ediciones de empleados, eCheqs, recibos, transferencias y horas extra.
+- Recibos: formulario simplificado a Período, Fecha, Neto y Archivo.
+- Dashboard laboral agrupado por año; historial de producción agrupado por OF; listados de Finanzas agrupados por mes.
+- Por pagar: acciones Pagar/Pagos/Comp./Cerrar.
+- Resumen de ingresos/egresos movido arriba en Finanzas; Por pagar tabla a ancho completo.
+- Conciliación: corrección de signo de ajuste; Precios: usa mes del selector.
+- Se agregó tablero Rentabilidad y entregas internas para ventas sin factura.
+- Fix 304 en /api/state y blindaje de load()/arrancarApp().
+
+## 6. PENDIENTES / OBSERVACIONES
+- Destajo / pago por producción a monotributista: en análisis, no implementado (se evaluó por kg o por tubo aprobado).
+- Aviso rojo de 'techo' de $3.800: revisar si sigue apareciendo con el nuevo coeficiente de logística y, si molesta, quitarlo.
+- Consolidar Gastos Fijos desde Por pagar (idea analizada, no implementada).
+- Revisar si conviene que el código de catálogo incluya proveedor/gramaje cuando hay colisión de peso (opcional).
+- Confirmar que el coeficiente sugerido de Logística sea el único usado en toda la App.
 
 =============================================================
 INSTRUCCIÓN PARA LA IA:
-"Retomemos TUBCOR. Leé este contexto actualizado. Lo único pendiente es terminar Saldos a favor de clientes (persistencia, vista en Clientes y aplicación en cobros)."
+"Retomemos TUBCOR. Leé este contexto actualizado. Ya están resueltos logística hexagonal, catálogo por ID, recibos simplificados, agrupados y acciones de Por pagar. Preguntame en qué queremos trabajar hoy."
 =============================================================
 `;
 
