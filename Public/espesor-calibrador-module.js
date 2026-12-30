@@ -1,87 +1,102 @@
-// ===== CALIBRADOR AUTOMÁTICO DE ESPESORES =====
+// ===== CALIBRADOR AUTOMÁTICO DE ESPESORES (v2 silencioso y basado en Catálogo) =====
 (function(){
   function _N(v){ return (typeof N === 'function') ? N(v) : (Number(v) || 0); }
 
-  window.recalcularFactorEspesor = function(){
+  window.recalcularFactorEspesor = function(opts){
+    opts = opts || {};
     var st = (typeof STATE !== 'undefined') ? STATE : null;
     if (!st) return;
-    var pesajes = (st.pesajes || []).filter(function(p){ return _N(p.espesorReal) > 0; });
-    if (!pesajes.length) return;
+    var oldFactor = (st.config && st.config.factorEspesor) ? _N(st.config.factorEspesor) : 1;
+    if (!(oldFactor > 0)) oldFactor = 1;
 
-    var oldFactor = (st.config && st.config.factorEspesor) ? st.config.factorEspesor : 1;
+    // Solo usar espesorReal cargado en Catálogo (flujo real del usuario)
+    var catalogo = st.catalogo || [];
     var ratios = [];
 
-    pesajes.forEach(function(p){
-      var capas = [];
-      capas.push({ gramaje: _N(p.pg), cantidad: 1, tipo: 'Principal' });
-      var rell = (p.rellenos && p.rellenos.length) ? p.rellenos : [{ cant: _N(p.rc), ancho: _N(p.ra), gramaje: _N(p.rg) }];
-      rell.forEach(function(r, idx){
+    catalogo.forEach(function(c){
+      var espReal = _N(c.espesorReal);
+      if (!(espReal > 0)) return;
+      var capas = [{ gramaje: _N(c.gramajePrinc), cantidad: 1, tipo: 'Principal' }];
+      (c.rellenos || []).forEach(function(r, idx){
         if (_N(r.cant) > 0 && _N(r.gramaje) > 0) {
           capas.push({ gramaje: _N(r.gramaje), cantidad: _N(r.cant), tipo: 'Relleno', grupoIdx: idx + 1 });
         }
       });
-      capas.push({ gramaje: _N(p.tg), cantidad: 1, tipo: 'Tapa' });
-      var capasF = capas.filter(function(c){ return c.gramaje > 0 && c.cantidad > 0; });
+      capas.push({ gramaje: _N(c.gramajeTapa), cantidad: 1, tipo: 'Tapa' });
+      var capasF = capas.filter(function(x){ return x.gramaje > 0 && x.cantidad > 0; });
       if (!capasF.length) return;
 
-      // Calcular espesor teórico SIN factor
       if (st.config) st.config.factorEspesor = 1;
-      var m = (typeof modeloFisico === 'function') ? modeloFisico({ diametroInterno: _N(p.diametro), longitud: _N(p.longitud), capas: capasF }) : null;
+      var m = (typeof modeloFisico === 'function')
+        ? modeloFisico({ diametroInterno: _N(c.diametro), longitud: _N(c.longitud), capas: capasF })
+        : null;
       if (st.config) st.config.factorEspesor = oldFactor;
 
       if (!m || !(m.espesor > 0)) return;
-      var ratio = _N(p.espesorReal) / m.espesor;
-      if (isFinite(ratio) && ratio > 0) ratios.push(ratio);
+      var ratio = espReal / m.espesor;
+      if (isFinite(ratio) && ratio > 0.3 && ratio < 3) ratios.push(ratio);
     });
 
-    if (!ratios.length) return;
-
-    ratios.sort(function(a, b){ return a - b; });
-    var muestra = ratios;
-    if (ratios.length >= 5) {
-      var cut = Math.max(1, Math.floor(ratios.length * 0.10));
-      muestra = ratios.slice(cut, ratios.length - cut);
+    var newFactor = 1;
+    if (ratios.length) {
+      ratios.sort(function(a,b){ return a-b; });
+      var muestra = ratios;
+      if (ratios.length >= 5) {
+        var cut = Math.max(1, Math.floor(ratios.length * 0.10));
+        muestra = ratios.slice(cut, ratios.length - cut);
+      }
+      newFactor = muestra.reduce(function(s,x){ return s + x; }, 0) / muestra.length;
+      newFactor = Math.min(2.0, Math.max(0.5, newFactor));
     }
-    var factor = muestra.reduce(function(s, x){ return s + x; }, 0) / muestra.length;
-    factor = Math.min(2.0, Math.max(0.5, factor));
 
     st.config = st.config || {};
-    st.config.factorEspesor = Math.round(factor * 1000) / 1000;
-    if (typeof save === 'function') save(['config']);
-    if (typeof toast === 'function') toast('Factor de espesor calibrado: ' + st.config.factorEspesor.toFixed(3), 'ok');
-    if (typeof recalcular === 'function') recalcular();
+    var changed = Math.abs((st.config.factorEspesor || 1) - newFactor) > 0.0005;
+    st.config.factorEspesor = Math.round(newFactor * 1000) / 1000;
+
+    if (changed) {
+      if (typeof save === 'function') save(['config']);
+      if (!opts.silent && typeof toast === 'function') {
+        toast('Factor de espesor calibrado: ' + st.config.factorEspesor.toFixed(3), 'ok');
+      }
+    }
+    if (typeof recalcular === 'function' && !opts.noRecalc) {
+      try { recalcular(); } catch(_){}
+    }
   };
 
-  var origRegistrar = window.registrarPesaje;
-  if (typeof origRegistrar === 'function' && !origRegistrar.__espesorWrapped) {
-    window.registrarPesaje = function(){
-      var r = origRegistrar.apply(this, arguments);
-      setTimeout(function(){ try { window.recalcularFactorEspesor(); } catch(_){} }, 80);
-      return r;
-    };
-    window.registrarPesaje.__espesorWrapped = true;
+  // Registrar / eliminar pesajes: recalcular en silencio (no usan espesorReal para el factor)
+  function wrapSilencioso(nombreFn){
+    var orig = window[nombreFn];
+    if (typeof orig === 'function' && !orig.__espesorWrapped2) {
+      window[nombreFn] = function(){
+        var r = orig.apply(this, arguments);
+        setTimeout(function(){ try { window.recalcularFactorEspesor({ silent: true, noRecalc: true }); } catch(_){} }, 80);
+        return r;
+      };
+      window[nombreFn].__espesorWrapped2 = true;
+    }
   }
+  wrapSilencioso('registrarPesaje');
+  wrapSilencioso('eliminarPesaje');
 
-  var origEliminar = window.eliminarPesaje;
-  if (typeof origEliminar === 'function' && !origEliminar.__espesorWrapped) {
-    window.eliminarPesaje = function(){
-      var r = origEliminar.apply(this, arguments);
-      setTimeout(function(){ try { window.recalcularFactorEspesor(); } catch(_){} }, 80);
-      return r;
-    };
-    window.eliminarPesaje.__espesorWrapped = true;
-  }
-
+  // Al arrancar la App: recalcular en silencio para no tapar "Bienvenido"
   var origArrancar = window.arrancarApp;
-  if (typeof origArrancar === 'function' && !origArrancar.__espesorWrapped) {
+  if (typeof origArrancar === 'function' && !origArrancar.__espesorWrapped2) {
     window.arrancarApp = function(){
       var r = origArrancar.apply(this, arguments);
-      setTimeout(function(){ try { window.recalcularFactorEspesor(); } catch(_){} }, 800);
+      setTimeout(function(){
+        try { window.recalcularFactorEspesor({ silent: true, noRecalc: true }); } catch(_){}
+      }, 800);
       return r;
     };
-    window.arrancarApp.__espesorWrapped = true;
+    window.arrancarApp.__espesorWrapped2 = true;
   }
 
-  console.log('✅ Calibrador de espesores cargado.');
+  // Primera pasada al cargar el script (silenciosa)
+  setTimeout(function(){
+    try { window.recalcularFactorEspesor({ silent: true, noRecalc: true }); } catch(_){}
+  }, 700);
+
+  console.log('✅ Calibrador de espesores v2 cargado (silencioso).');
 })();
 // ===== FIN CALIBRADOR DE ESPESORES =====
