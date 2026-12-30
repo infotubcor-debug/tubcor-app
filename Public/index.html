@@ -120,7 +120,13 @@ table tbody tr:hover{background:#f8fafc}
       <button class="tab" data-tab="empleados"><i class="fa-solid fa-users"></i> Empleados</button>
     </nav>
   </div>
-</header>
+
+      <div id="headerUser" style="display:flex;align-items:center;gap:8px;margin-left:10px">
+        <span id="syncStatus" style="font-size:10px;color:#64748b" title="Estado de sincronización">●</span>
+        <button class="btn btn-secondary btn-sm" onclick="mostrarCambioPassword(false)" title="Cambiar contraseña"><i class="fa-solid fa-key"></i></button>
+        <button class="btn btn-secondary btn-sm" onclick="cerrarSesion()" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
+      </div>
+    </header>
 
 <main class="max-w-[1600px] mx-auto p-4 space-y-4">
 
