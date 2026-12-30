@@ -6,6 +6,22 @@
 
   var BASE_W = 1000, BASE_L = 1200, ALTURA = 2000;
 
+  function ocultarMercado(){
+    try {
+      var m = $('ingMercado');
+      if (m) {
+        var wrap = m.closest ? m.closest('div') : null;
+        if (wrap) wrap.style.display = 'none';
+      }
+      var info = $('ingSegInfo');
+      if (info) info.style.display = 'none';
+      var label = $('rSegLabel');
+      if (label && label.textContent && label.textContent.indexOf('/') !== -1) {
+        label.textContent = label.textContent.split('/')[0].trim();
+      }
+    } catch(_){}
+  }
+
   function countHexRows(W, H, D){
     if (!(D > 0) || W < D || H < D) return 0;
     var colsEven = Math.floor(W / D);
@@ -122,6 +138,7 @@
       $('logCoefSugerido').textContent = _money(coefSugerido) + ' /kg';
       window.__tubcorCoefSugerido = coefSugerido;
     }
+    window.__tubcorCoefSugeridoLogistica = coefSugerido;
 
     var banner = ensureBanner();
     if (banner) {
@@ -141,6 +158,25 @@
           ' · Peso pallet lleno: ' + pesoPalletKg.toFixed(1) + ' kg</span>';
       }
     }
+
+    // Recalcular si el coeficiente sugerido cambió y no hay override manual
+    var curCoef = (typeof res.coefAplicado === 'number') ? res.coefAplicado : 0;
+    var manualActivo = (typeof window.__tubcorCoefManual === 'number' && window.__tubcorCoefManual > 0) ||
+                       (typeof window.__tubcorPrecioUnitManual === 'number' && window.__tubcorPrecioUnitManual > 0) ||
+                       window.__tubcorForzandoManual === true;
+    var escribiendoCoef = document.activeElement && document.activeElement.id === 'ingCoefManual';
+    if (!manualActivo && !escribiendoCoef && Math.abs(curCoef - coefSugerido) > 0.5) {
+      if (!window.__logisticaRecalcPending) {
+        window.__logisticaRecalcPending = true;
+        try {
+          if (typeof window.recalcular === 'function') window.recalcular();
+        } finally {
+          setTimeout(function(){ window.__logisticaRecalcPending = false; }, 60);
+        }
+      }
+    }
+
+    ocultarMercado();
   }
 
   function wrapRecalcular(){
@@ -166,7 +202,7 @@
     });
   }
 
-  setTimeout(function(){ wrapRecalcular(); bindInputs(); actualizarLogistica(); }, 500);
-  setInterval(function(){ try { wrapRecalcular(); bindInputs(); } catch(_){} }, 1500);
+  setTimeout(function(){ wrapRecalcular(); bindInputs(); actualizarLogistica(); ocultarMercado(); }, 400);
+  setInterval(function(){ try { wrapRecalcular(); bindInputs(); ocultarMercado(); } catch(_){} }, 1500);
 })();
 // ===== FIN MÓDULO LOGÍSTICA HEXAGONAL =====

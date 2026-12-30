@@ -2176,7 +2176,7 @@ function recalcular(){
       const textoTipo = tipoAuto.charAt(0).toUpperCase() + tipoAuto.slice(1);
       const selectMerc = $('ingMercado');
       const textoMerc = selectMerc.options[selectMerc.selectedIndex].text.split(' - ')[0];
-      label.textContent = textoTipo + ' / ' + textoMerc;
+      label.textContent = textoTipo;
       
       if (tipoAuto === 'liviano') label.style.color = '#16a34a';
       else if (tipoAuto === 'semipesado') label.style.color = '#b45309';
@@ -2234,45 +2234,7 @@ function recalcular(){
   const pesoUnitKg = pesoUnitG / 1000;
   const pesoLoteKg = pesoUnitKg * cant;
       
-      // --- CALCULO LOGISTICO CUADRÍCULA ---
-  try {
-    if (cant > 0 && m.espesor > 0) {
-      const diamExtMm = diam + (2 * m.espesor);
-      const tubosAncho = Math.floor(1000 / diamExtMm);
-      const tubosLargo = Math.floor(1200 / diamExtMm);
       
-      const tubosPorPallet = Math.max(1, tubosAncho * tubosLargo);
-      const cantPallets = Math.ceil(cant / tubosPorPallet);
-      
-      const fletePorPallet = N($('logFleteInput') ? $('logFleteInput').value : (STATE.config.fletePalletBsAs || 230000));
-      
-      // Calculamos el peso de UN PALLET lleno
-      const pesoPalletKg = tubosPorPallet * pesoUnitKg;
-      // El flete por kg es el costo de un pallet dividido por el peso de un pallet lleno
-      const fletePorKg = pesoPalletKg > 0 ? (fletePorPallet / pesoPalletKg) : 0;
-      
-      const tipoAuto = m.espesor < 2 ? 'liviano' : (m.espesor <= 5 ? 'semipesado' : 'pesado');
-      let precioMercadoBsAs = 0;
-      
-      if (tipoAuto === 'liviano') precioMercadoBsAs = N($('mktLiviano') ? $('mktLiviano').value : (STATE.config.precioMktLiviano || 2200));
-      else if (tipoAuto === 'semipesado') precioMercadoBsAs = N($('mktSemi') ? $('mktSemi').value : (STATE.config.precioMktSemi || 1800));
-      else precioMercadoBsAs = N($('mktPesado') ? $('mktPesado').value : (STATE.config.precioMktPesado || 1800));
-      
-      const costoPuestoCba = precioMercadoBsAs + fletePorKg;
-      const coefSugerido = Math.floor(costoPuestoCba * 0.95); 
-      
-      if ($('logTubosPallet')) $('logTubosPallet').textContent = tubosPorPallet.toLocaleString('es-AR');
-      if ($('logPallets')) $('logPallets').textContent = cantPallets.toLocaleString('es-AR');
-      if ($('logFleteTotal')) $('logFleteTotal').textContent = money(cantPallets * fletePorPallet);
-      if ($('logFleteKg')) $('logFleteKg').textContent = money(fletePorKg);
-      if ($('logCostoBase')) $('logCostoBase').textContent = money(costoPuestoCba) + ' /kg';
-      if ($('logCoefSugerido')) {
-        $('logCoefSugerido').textContent = money(coefSugerido) + ' /kg';
-        window.__tubcorCoefSugerido = coefSugerido;
-      }
-    }
-  } catch(_) {}
-  // -------------------------------------
 
   const cp=N($('precioCP').value), cr=N($('precioCR').value), ct=N($('precioCT').value);
   const ca=N($('precioAdh').value), cat=N($('precioAdhTapa').value), cf=N($('precioFlete').value);
@@ -2322,7 +2284,8 @@ function recalcular(){
     margenMostrado = 0;
   } else {
     const coefManualPersistente = (typeof window.__tubcorCoefManual === 'number' && window.__tubcorCoefManual > 0) ? window.__tubcorCoefManual : 0;
-    coefAplicado = coefManualPersistente > 0 ? coefManualPersistente : ((forzandoManual && coefInputVal > 0) ? coefInputVal : (segCfg ? segCfg.coef : 0));
+    const coefSugLogistica = (typeof window.__tubcorCoefSugeridoLogistica === 'number' && window.__tubcorCoefSugeridoLogistica > 0) ? window.__tubcorCoefSugeridoLogistica : 0;
+    coefAplicado = coefManualPersistente > 0 ? coefManualPersistente : ((forzandoManual && coefInputVal > 0) ? coefInputVal : (coefSugLogistica > 0 ? coefSugLogistica : (segCfg ? segCfg.coef : 0)));
     const __precioEf = coefAplicado + (pesoUnitKg > 0 ? (adicionalCNC / pesoUnitKg) : 0);
     margenMostrado = __precioEf > 0 ? (1 - costoTotalKgActual / __precioEf) * 100 : 0;
     if (segCfg && segCfg.techo && coefAplicado > segCfg.techo) {
@@ -2387,7 +2350,7 @@ function recalcular(){
   if ($('rSegLabel')) {
     const tipoTxt = tipoKey === 'liviano' ? 'Liviano' : (tipoKey === 'semipesado' ? 'Semipesado' : 'Pesado');
     const mercTxt = mercKey === 'cautivo' ? 'Cautivo' : (mercKey === 'semicautivo' ? 'Semi-cautivo' : 'Competitivo');
-    $('rSegLabel').textContent = tipoTxt + ' / ' + mercTxt; /* __labelNuevo */
+    $('rSegLabel').textContent = tipoTxt; /* __labelNuevo */
   }
   if ($('ingCoefManual') && document.activeElement !== $('ingCoefManual')) {
     if (window.__tubcorPrecioUnitManual && pesoUnitKg > 0) {
@@ -7290,6 +7253,6 @@ setTimeout(function(){
 <script src="produccion-grupo-module.js?v=20261228pg3"></script>
 <script src="porpagar-acciones-module.js?v=20261228pp3"></script>
 
-<script src="logistica-module.js?v=20261229hex3"></script>
+<script src="logistica-module.js?v=20261230log2"></script>
 </body>
 </html>
